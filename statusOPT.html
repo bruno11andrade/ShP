@@ -2228,9 +2228,9 @@
                       <th data-sort="CC" title="Ative o lápis para ordenar">CC</th>
                       <th data-sort="KA" title="Ative o lápis para ordenar">KA</th>
                       <th data-sort="Cobertura" title="Ative o lápis para ordenar">Cobertura</th>
+                      <th style="text-align: left">Comentários</th>
                       <th title="Disponibilidade da Matéria-Prima da ordem planeada deste KA (o pior estado, se houver várias)">MP</th>
                       <th title="Disponibilidade da Ferramenta da ordem planeada deste KA (o pior estado, se houver várias)">Ferramenta</th>
-                      <th style="text-align: left">Comentários</th>
                     </tr>
                   </thead>
                   <tbody id="opt-tbodyRisk">
@@ -8685,7 +8685,7 @@
               .replace(/\p{Extended_Pictographic}\uFE0F?/gu, '')
               .replace(/\s{2,}/g, ' ')
               .trim();
-          const linhas = [['CC', 'KA', 'Cobertura', 'MP', 'Ferramenta', 'Comentários']];
+          const linhas = [['CC', 'KA', 'Cobertura', 'Comentários', 'MP', 'Ferramenta']];
           riskLinhasExport.forEach(({ item, disp }) => {
             linhas.push([
               item.CC || '',
@@ -8693,13 +8693,13 @@
               typeof item.Cobertura === 'number'
                 ? Math.round(item.Cobertura * 10) / 10
                 : item.Cobertura,
+              limparComentario(item.Comentario) + (item.isManual ? ' (Manual)' : ''),
               disp.MP || '—',
               disp.FRT || '—',
-              limparComentario(item.Comentario) + (item.isManual ? ' (Manual)' : ''),
             ]);
           });
           const ws = XLSX.utils.aoa_to_sheet(linhas);
-          ws['!cols'] = [{ wch: 14 }, { wch: 20 }, { wch: 11 }, { wch: 11 }, { wch: 12 }, { wch: 55 }];
+          ws['!cols'] = [{ wch: 14 }, { wch: 20 }, { wch: 11 }, { wch: 55 }, { wch: 11 }, { wch: 12 }];
           ws['!autofilter'] = { ref: 'A1:F' + linhas.length };
           const wb = XLSX.utils.book_new();
           XLSX.utils.book_append_sheet(wb, ws, 'Material em risco');
@@ -8865,11 +8865,11 @@
                     <td>${pega}${escapeHtml(item.CC)}</td>
                     <td>${escapeHtml(item.KA)}</td>
                     <td>${item.Cobertura.toFixed(1)}</td>
-                    <td>${badgeDispRisco(disp.MP)}</td>
-                    <td>${badgeDispRisco(disp.FRT)}</td>
                     <td class="comentario-cell ${badgeClass}">${escapeHtml(
               item.Comentario
             )}${manualTag}${botaoEliminar}</td>
+                    <td>${badgeDispRisco(disp.MP)}</td>
+                    <td>${badgeDispRisco(disp.FRT)}</td>
                 </tr>
             `);
           });
