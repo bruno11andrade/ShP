@@ -1325,6 +1325,27 @@
         filter: brightness(1.12);
       }
 
+      /* Botão de exportar a tabela de risco para Excel */
+      .opt-btn-excel {
+        background-color: #1d6f42;
+        border-color: #1d6f42;
+        color: #ffffff;
+      }
+      .opt-btn-excel:hover,
+      .opt-btn-excel:focus {
+        background-color: #185c37;
+        border-color: #185c37;
+        color: #ffffff;
+      }
+      /* Disponibilidade MP / Ferramenta na tabela de risco */
+      .opt-risk-disp {
+        min-width: 62px;
+        font-size: 0.68rem;
+      }
+      .opt-risk-disp-vazio {
+        color: #94a3b8;
+      }
+
       /* Modo "Editar ordem" da tabela de material em risco */
       .opt-risk-grip {
         color: var(--cyan-accent);
@@ -2040,6 +2061,14 @@
                   </button>
                   <button
                     type="button"
+                    id="opt-btnRiskExcel"
+                    class="btn opt-btn-excel btn-sm fw-bold"
+                    title="Exportar para Excel o que está na tabela"
+                  >
+                    <i class="fa-solid fa-file-excel me-1"></i>Excel
+                  </button>
+                  <button
+                    type="button"
                     id="opt-btnRiskEdit"
                     class="btn btn-outline-warning btn-sm fw-bold"
                     title="Reordenar as linhas arrastando-as"
@@ -2199,12 +2228,14 @@
                       <th data-sort="CC" title="Ative o lápis para ordenar">CC</th>
                       <th data-sort="KA" title="Ative o lápis para ordenar">KA</th>
                       <th data-sort="Cobertura" title="Ative o lápis para ordenar">Cobertura</th>
+                      <th title="Disponibilidade da Matéria-Prima da ordem planeada deste KA (o pior estado, se houver várias)">MP</th>
+                      <th title="Disponibilidade da Ferramenta da ordem planeada deste KA (o pior estado, se houver várias)">Ferramenta</th>
                       <th style="text-align: left">Comentários</th>
                     </tr>
                   </thead>
                   <tbody id="opt-tbodyRisk">
                     <tr>
-                      <td colspan="4" class="opt-risk-empty">
+                      <td colspan="6" class="opt-risk-empty">
                         Carregue o ficheiro MD07 para visualizar os materiais em
                         risco.
                       </td>
@@ -3444,6 +3475,12 @@
             .off('click')
             .on('click', function () {
               setRiskEditMode(!riskEditMode);
+            });
+
+          $('#opt-btnRiskExcel')
+            .off('click')
+            .on('click', function () {
+              exportarRiscoExcel();
             });
 
           $('#opt-riskOrderBadge')
@@ -8567,11 +8604,116 @@
           )}${pairSuffix}`;
         }
 
+        /* ---------- MP e Ferramenta na tabela de risco ----------
+           Para cada KA, a disponibilidade vem das ordens ainda por produzir
+           (plano do período, backlog e ensaios de hoje em diante) na área e
+           nos C.C. ativos. Havendo várias, mostra-se o pior estado
+           (NOK > PENDENTE > OK), para não esconder um problema. As linhas de
+           CO KA usam as ordens do KA a que o CO KA pertence. */
+        let riskLinhasExport = [];
+        const GRAVIDADE_DISP = { OK: 1, PENDENTE: 2, NOK: 3 };
+
+        function gravidadeDisp(valor) {
+          if (!valor) return 0;
+          return GRAVIDADE_DISP[valor] || 3; // valor desconhecido conta como NOK
+        }
+
+        function indiceDispRisco(selectedArea, activeCCs) {
+          const hoje = getTodayZero();
+          const plano = currentFilteredItems.filter(
+            (i) =>
+              (!selectedArea || i.Area === selectedArea) &&
+              activeCCs.some((acc) => areCCsEqual(acc, i.CC)) &&
+              !estaProduzido(i)
+          );
+          const backlog = filtrarBacklogPorAreaECC(selectedArea, activeCCs).filter(
+            (i) => !estaProduzido(i)
+          );
+          const ensaios = filtrarEnsaiosPorAreaECC(selectedArea, activeCCs).filter(
+            (i) => !i.Cancelado && i.RawDateObj && i.RawDateObj >= hoje
+          );
+          const indice = {};
+          [...plano, ...backlog, ...ensaios].forEach((i) => {
+            const ka = String(i.KA || '').trim().toUpperCase();
+            if (!ka) return;
+            (indice[ka] = indice[ka] || []).push(i);
+          });
+          return indice;
+        }
+
+        function dispDoKARisco(item, indice) {
+          const ka = String(item.CoKaDe || item.KA || '').trim().toUpperCase();
+          const ccsLinha = String(item.CC || '')
+            .split(',')
+            .map((c) => c.trim())
+            .filter(Boolean);
+          const ordens = (indice[ka] || []).filter(
+            (i) =>
+              ccsLinha.length === 0 ||
+              ccsLinha.some((cc) => areCCsEqual(cc, i.CC))
+          );
+          const pior = (campo) =>
+            ordens.reduce((acc, i) => {
+              const v = i[campo] || '';
+              return gravidadeDisp(v) > gravidadeDisp(acc) ? v : acc;
+            }, '');
+          return { MP: pior('DispMP'), FRT: pior('DispFRT') };
+        }
+
+        function badgeDispRisco(valor) {
+          if (!valor) {
+            return '<span class="opt-risk-disp-vazio" title="Sem ordem por produzir para este KA">—</span>';
+          }
+          return `<span class="badge opt-risk-disp ${getDispBadgeClass(
+            valor
+          )}">${escapeHtml(valor)}</span>`;
+        }
+
+        /* Exporta para Excel as linhas que estão na tabela, pela ordem em que
+           aparecem (filtros de Área/CC, ordem e linhas eliminadas incluídos). */
+        function exportarRiscoExcel() {
+          if (typeof XLSX === 'undefined') {
+            alert('Não foi possível carregar a biblioteca de Excel. Atualize a página e tente de novo.');
+            return;
+          }
+          if (!riskLinhasExport.length) {
+            alert('A tabela de material em risco está vazia: não há nada para exportar.');
+            return;
+          }
+          const limparComentario = (t) =>
+            String(t || '')
+              .replace(/\p{Extended_Pictographic}\uFE0F?/gu, '')
+              .replace(/\s{2,}/g, ' ')
+              .trim();
+          const linhas = [['CC', 'KA', 'Cobertura', 'MP', 'Ferramenta', 'Comentários']];
+          riskLinhasExport.forEach(({ item, disp }) => {
+            linhas.push([
+              item.CC || '',
+              item.KA || '',
+              typeof item.Cobertura === 'number'
+                ? Math.round(item.Cobertura * 10) / 10
+                : item.Cobertura,
+              disp.MP || '—',
+              disp.FRT || '—',
+              limparComentario(item.Comentario) + (item.isManual ? ' (Manual)' : ''),
+            ]);
+          });
+          const ws = XLSX.utils.aoa_to_sheet(linhas);
+          ws['!cols'] = [{ wch: 14 }, { wch: 20 }, { wch: 11 }, { wch: 11 }, { wch: 12 }, { wch: 55 }];
+          ws['!autofilter'] = { ref: 'A1:F' + linhas.length };
+          const wb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(wb, ws, 'Material em risco');
+          const d = new Date();
+          const dia = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          XLSX.writeFile(wb, `Material_em_risco_${dia}.xlsx`);
+        }
+
         function renderRiskTable() {
           const $tbody = $('#opt-tbodyRisk');
 
           // Se o MD07 não é de hoje (ou nunca foi carregado), oculta os
           // dados da tabela e mostra o aviso diretamente no seu lugar.
+          riskLinhasExport = [];
           if (isMd07Stale()) {
             $tbody.empty();
             $('#opt-riskCount').text('0 registos');
@@ -8581,7 +8723,7 @@
                 : 'Carregar MD07 de hoje — o último ficheiro não é de hoje.';
             $tbody.append(`
               <tr>
-                <td colspan="4" class="opt-risk-stale-cell">
+                <td colspan="6" class="opt-risk-stale-cell">
                   <div class="opt-md07-alert opt-md07-alert-inline">
                     <i class="fa-solid fa-triangle-exclamation me-2"></i>
                     <span>${staleMsg}</span>
@@ -8660,9 +8802,16 @@
             `${filtered.length} registo${filtered.length === 1 ? '' : 's'}`
           );
 
+          // Disponibilidade MP / Ferramenta das ordens por produzir, por KA
+          const indiceDisp = indiceDispRisco(selectedArea, activeCCs);
+          riskLinhasExport = filtered.map((item) => ({
+            item,
+            disp: dispDoKARisco(item, indiceDisp),
+          }));
+
           if (filtered.length === 0) {
             $tbody.append(
-              `<tr><td colspan="4" class="opt-risk-empty opt-risk-empty-alert">${
+              `<tr><td colspan="6" class="opt-risk-empty opt-risk-empty-alert">${
                 !md07Data
                   ? '<i class="fa-solid fa-triangle-exclamation me-2"></i>Carregue o ficheiro MD07 para visualizar os materiais em risco de falha.'
                   : '<i class="fa-solid fa-circle-check me-2"></i>Nenhum material em risco detetado para os dias úteis selecionados.'
@@ -8671,7 +8820,7 @@
             return;
           }
 
-          filtered.forEach((item) => {
+          riskLinhasExport.forEach(({ item, disp }) => {
             const badgeClass =
               item.Comentario.indexOf('🔴') !== -1
                 ? 'risk-badge-critical'
@@ -8716,6 +8865,8 @@
                     <td>${pega}${escapeHtml(item.CC)}</td>
                     <td>${escapeHtml(item.KA)}</td>
                     <td>${item.Cobertura.toFixed(1)}</td>
+                    <td>${badgeDispRisco(disp.MP)}</td>
+                    <td>${badgeDispRisco(disp.FRT)}</td>
                     <td class="comentario-cell ${badgeClass}">${escapeHtml(
               item.Comentario
             )}${manualTag}${botaoEliminar}</td>
