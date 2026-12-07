@@ -535,10 +535,25 @@ $(document).ready(function () {
     var listGuidEnsaio = "A89875EF-B351-4844-AEE2-0C44A059374A";
     var urlEnsaio = site + "/_api/web/lists(guid'" + listGuidEnsaio + "')/items?$select=ID,C_x002e__x0020_Custo,Data,KA_x0020_BIP,Disponibilidade_x0020_da_x0020_F,MP_x0020_e_x0020_BIPS,Qtd_x002e__x0020_Ensaio,OData__x00c1_rea";
 
-    // ---------- Lista: OHF | Plano Produção (vista por turnos) ----------
-    // Nota: o campo interno "_x00c1_rea" é devolvido pela REST API como "OData__x00c1_rea"
+    // ---------- Listas com vista por TURNOS (mesmas colunas da lista OHF) ----------
+    // Nota: o campo interno "_x00c1_rea" é devolvido pela REST API como "OData__x00c1_rea".
+    // Para ligar outra lista com as mesmas colunas, basta acrescentá-la aqui.
     var listGuidOHF = "95EC5EF9-D77B-4C96-B0B0-7409E4365325";
-    var urlOHF = site + "/_api/web/lists(guid'" + listGuidOHF + "')/items?$select=ID,OData__x00c1_rea,CC,Data,DataProducao,KA,Turno,Status,Qtd_x0020_Planeada,Horas_x0020_Produ_x00e7__x00e3_o,Prioridade,DisponibilidadeFerramenta,DisponibilidadeMP,MPAbastecida,Qtd_x0020_Produzida,QtdTotalDia,Modified,Created";
+    var LISTAS_TURNOS = [
+        { guid: listGuidOHF, nome: 'OHF | Plano Produção' },
+        { guid: '4D4B39C5-CE6C-4158-AE8B-A9E31C9D6644', nome: 'OSP & OSR | Plano Produção' }
+    ];
+    function urlListaTurnos(guid) {
+        return site + "/_api/web/lists(guid'" + guid + "')/items?$select=ID,OData__x00c1_rea,CC,Data,DataProducao,KA,Turno,Status,Qtd_x0020_Planeada,Horas_x0020_Produ_x00e7__x00e3_o,Prioridade,DisponibilidadeFerramenta,DisponibilidadeMP,MPAbastecida,Qtd_x0020_Produzida,QtdTotalDia,Modified,Created";
+    }
+    function nomeListaTurnos(guid) {
+        var l = LISTAS_TURNOS.filter(function (x) { return x.guid === guid; })[0];
+        return l ? l.nome : 'OHF';
+    }
+    // Identificador único de um registo (as listas podem ter IDs iguais)
+    function uidRegisto(guid, id) {
+        return guid === listGuidOHF ? String(id) : guid.substr(0, 8) + '-' + id;
+    }
 
     // Definição dos turnos (ordem = ordem das faixas no calendário: Noite → Manhã → Tarde)
     var TURNOS = [
@@ -656,7 +671,9 @@ $(document).ready(function () {
     // quantidade do turno a cada 15 minutos (a lista OHF só é atualizada de hora a hora).
     var listGuidHydra = "6A0C988B-557F-4812-A21D-A486C6B3770A";
     var urlHydra = site + "/_api/web/lists(guid'" + listGuidHydra + "')/items?$select=Title,Workplace,TShift,DataUntil,Total_x0020_good_x0020_quantity,Modified&$top=5000";
-    var urlOHFHydra = site + "/_api/web/lists(guid'" + listGuidOHF + "')/items?$select=ID,Data,Hydra_x0020_desde,Qtd_x0020_Hydra,Qtd_x0020_Hydra_x0020_turno,Qtd_x0020_Hydra_x0020_fechados,Coment_x00e1_rios";
+    function urlTurnosHydra(guid) {
+        return site + "/_api/web/lists(guid'" + guid + "')/items?$select=ID,Data,Hydra_x0020_desde,Qtd_x0020_Hydra,Qtd_x0020_Hydra_x0020_turno,Qtd_x0020_Hydra_x0020_fechados,Coment_x00e1_rios";
+    }
     var indiceHydra = {};       // 'cc|ka|aaaa-mm-dd|Turno' -> quantidade (Turno: Noite, Manha, Tarde, Total)
     var hydraAte = null;        // hora da última atualização do Hydra (moment)
     var hydraDisponivel = false;
@@ -772,15 +789,15 @@ $(document).ready(function () {
         if (evt.qtdHydraLista > 0) evt.qtdHydra = evt.qtdHydraLista;
     }
 
-    // Colunas Hydra da lista OHF (podem ainda não existir): resolve sempre
-    function obterOHFHydra() {
+    // Colunas Hydra de uma lista por turnos (podem ainda não existir): resolve sempre
+    function obterOHFHydra(guid) {
         var d = $.Deferred();
-        lerTodasAsPaginas(urlOHFHydra + '&$top=5000')
+        lerTodasAsPaginas(urlTurnosHydra(guid) + '&$top=5000')
             .done(function (r) { d.resolve(r); })
             .fail(function (xhr) {
                 // Sem as colunas Hydra (ainda não criadas): lê só os campos do popup
-                console.warn('Colunas Hydra da lista OHF ainda não disponíveis:', xhr && xhr.status);
-                lerTodasAsPaginas(site + "/_api/web/lists(guid'" + listGuidOHF + "')/items?$select=ID,Coment_x00e1_rios&$top=5000")
+                console.warn('Colunas Hydra da lista ' + nomeListaTurnos(guid) + ' ainda não disponíveis:', xhr && xhr.status);
+                lerTodasAsPaginas(site + "/_api/web/lists(guid'" + guid + "')/items?$select=ID,Coment_x00e1_rios&$top=5000")
                     .done(function (r) { d.resolve(r); })
                     .fail(function () { d.resolve([]); });
             });
@@ -984,11 +1001,12 @@ $(document).ready(function () {
         return dados.Status === 'Produzido' ? refrescarHydra() : $.Deferred().resolve().promise();
     }
 
-    function gravarOHF(id, dados) {
-        return $.when(obterDigest(), obterTipoItemOHF()).then(function (digest, tipo) {
+    function gravarOHF(evt, dados) {
+        var guid = evt.listGuid || listGuidOHF;
+        return $.when(obterDigest(), obterTipoItemOHF(guid)).then(function (digest, tipo) {
             return $.ajax({
                 type: 'POST',
-                url: site + "/_api/web/lists(guid'" + listGuidOHF + "')/items(" + id + ")",
+                url: site + "/_api/web/lists(guid'" + guid + "')/items(" + evt.id + ")",
                 data: JSON.stringify($.extend({ __metadata: { type: tipo } }, dados)),
                 contentType: 'application/json;odata=verbose',
                 headers: { 'Accept': 'application/json;odata=verbose', 'X-RequestDigest': digest, 'IF-MATCH': '*', 'X-HTTP-Method': 'MERGE' }
@@ -1044,7 +1062,7 @@ $(document).ready(function () {
             .then(function () {
                 juntarQtdAoFechar(evt, dados);
                 mensagemEdicao('A gravar…');
-                return gravarOHF(evt.id, dados);
+                return gravarOHF(evt, dados);
             })
             .done(function () {
                 aplicarGravado(evt, dados);
@@ -1065,10 +1083,16 @@ $(document).ready(function () {
         return d.promise();
     }
 
-    function obterTipoItemOHF() {
-        return $.ajax({ type: 'GET', url: site + "/_api/web/lists(guid'" + listGuidOHF + "')?$select=ListItemEntityTypeFullName",
-                        headers: { 'Accept': 'application/json;odata=verbose' } })
+    var tiposItem = {};   // guid -> pedido do tipo de item (um por lista)
+    function obterTipoItemOHF(guid) {
+        guid = guid || listGuidOHF;
+        if (!tiposItem[guid]) {
+            tiposItem[guid] = $.ajax({ type: 'GET', url: site + "/_api/web/lists(guid'" + guid + "')?$select=ListItemEntityTypeFullName",
+                                       headers: { 'Accept': 'application/json;odata=verbose' } })
                 .then(function (r) { return r.d.ListItemEntityTypeFullName; });
+            tiposItem[guid].fail(function () { delete tiposItem[guid]; });
+        }
+        return tiposItem[guid];
     }
 
     // ---------- Validações partilhadas: "a última alteração ganha" ----------
@@ -1082,11 +1106,11 @@ $(document).ready(function () {
     // novo na sequência não apaga um OK). Sem histórico disponível, usa a data de modificação.
     var resolucaoSeq = {};   // 'cadeiaId|campo' -> { valor, origemId }
 
-    function lerHistoricoCampo(id, campoInterno) {
+    function lerHistoricoCampo(evt, campoInterno) {
         var d = $.Deferred();
         var env = '<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>' +
-                  '<GetVersionCollection xmlns="http://schemas.microsoft.com/sharepoint/soap/"><strlistID>{' + listGuidOHF + '}</strlistID>' +
-                  '<strlistItemID>' + id + '</strlistItemID><strFieldName>' + campoInterno + '</strFieldName></GetVersionCollection></soap:Body></soap:Envelope>';
+                  '<GetVersionCollection xmlns="http://schemas.microsoft.com/sharepoint/soap/"><strlistID>{' + (evt.listGuid || listGuidOHF) + '}</strlistID>' +
+                  '<strlistItemID>' + evt.id + '</strlistItemID><strFieldName>' + campoInterno + '</strFieldName></GetVersionCollection></soap:Body></soap:Envelope>';
         $.ajax({ type: 'POST', url: site + '/_vti_bin/Lists.asmx', data: env, dataType: 'xml',
                  contentType: 'text/xml; charset=utf-8',
                  headers: { 'SOAPAction': 'http://schemas.microsoft.com/sharepoint/soap/GetVersionCollection' } })
@@ -1145,8 +1169,8 @@ $(document).ready(function () {
         var pedidos = {};
         pendentes.forEach(function (p) {
             p.lista.forEach(function (e) {
-                var k = e.id + '|' + p.prop;
-                if (!pedidos[k]) pedidos[k] = lerHistoricoCampo(e.id, CAMPOS_VALIDACAO_OHF[p.prop][0]);
+                var k = e.uid + '|' + p.prop;
+                if (!pedidos[k]) pedidos[k] = lerHistoricoCampo(e, CAMPOS_VALIDACAO_OHF[p.prop][0]);
             });
         });
         var chaves = Object.keys(pedidos);
@@ -1159,16 +1183,16 @@ $(document).ready(function () {
             pendentes.forEach(function (p) {
                 var venc = null, vencInfo = null;
                 p.lista.forEach(function (e) {
-                    var info = quandoFoiPosto(e, p.prop, hist[e.id + '|' + p.prop]);
+                    var info = quandoFoiPosto(e, p.prop, hist[e.uid + '|' + p.prop]);
                     var conta = !info.desdeCriacao || info.estado === 'ok' || info.estado === 'nok';
                     if (conta && !isNaN(info.t) && (!vencInfo || info.t > vencInfo.t)) { venc = e; vencInfo = info; }
                 });
                 if (!venc) return;
                 var valor = venc.valOrig[p.prop];
-                resolucaoSeq[p.cid + '|' + p.prop] = { valor: valor, origemId: venc.id };
+                resolucaoSeq[p.cid + '|' + p.prop] = { valor: valor, origemId: venc.uid };
                 p.lista.forEach(function (e) {
                     if (estadoValidacao(e.valOrig[p.prop]) === estadoValidacao(valor)) return;
-                    var a = alteracoes[e.id] = alteracoes[e.id] || { evt: e, dados: {} };
+                    var a = alteracoes[e.uid] = alteracoes[e.uid] || { evt: e, dados: {} };
                     a.dados[CAMPOS_VALIDACAO_OHF[p.prop][0]] = textoValidacao(valor);
                 });
             });
@@ -1183,18 +1207,23 @@ $(document).ready(function () {
     }
 
     function gravarValidacoes(alteracoes) {
-        $.when(obterDigest(), obterTipoItemOHF()).done(function (digest, tipo) {
+        var guids = [];
+        alteracoes.forEach(function (a) { var g = a.evt.listGuid || listGuidOHF; if (guids.indexOf(g) === -1) guids.push(g); });
+        $.when.apply($, [obterDigest()].concat(guids.map(obterTipoItemOHF))).done(function (digest) {
+            var tipos = {}, args = arguments;
+            guids.forEach(function (g, n) { tipos[g] = args[n + 1]; });
             var i = 0, ok = 0;
             (function seguinte() {
                 if (i >= alteracoes.length) {
-                    console.info('Validações da sequência gravadas na lista OHF: ' + ok + ' de ' + alteracoes.length + ' registo(s).');
+                    console.info('Validações da sequência gravadas nas listas por turnos: ' + ok + ' de ' + alteracoes.length + ' registo(s).');
                     return;
                 }
                 var a = alteracoes[i++];
-                var corpo = $.extend({ __metadata: { type: tipo } }, a.dados);
+                var guidA = a.evt.listGuid || listGuidOHF;
+                var corpo = $.extend({ __metadata: { type: tipos[guidA] } }, a.dados);
                 $.ajax({
                     type: 'POST',
-                    url: site + "/_api/web/lists(guid'" + listGuidOHF + "')/items(" + a.evt.id + ")",
+                    url: site + "/_api/web/lists(guid'" + guidA + "')/items(" + a.evt.id + ")",
                     data: JSON.stringify(corpo),
                     contentType: 'application/json;odata=verbose',
                     headers: { 'Accept': 'application/json;odata=verbose', 'X-RequestDigest': digest,
@@ -1206,7 +1235,7 @@ $(document).ready(function () {
                         if (a.dados.hasOwnProperty(nome)) a.evt.valOrig[prop] = a.dados[nome];
                     });
                 }).fail(function (x) {
-                    console.warn('Não foi possível gravar as validações do registo OHF ' + a.evt.id + ':', x && x.status, x && x.responseText);
+                    console.warn('Não foi possível gravar as validações do registo ' + a.evt.id + ' (' + nomeListaTurnos(a.evt.listGuid) + '):', x && x.status, x && x.responseText);
                 }).always(seguinte);
             })();
         }).fail(function (x) {
@@ -1280,9 +1309,9 @@ $(document).ready(function () {
     }
 
     // Lê as opções do campo de escolha "Área" da lista OHF (resolve sempre; [] se falhar)
-    function obterOpcoesAreaOHF() {
+    function obterOpcoesAreaOHF(guid) {
         var d = $.Deferred();
-        var url = site + "/_api/web/lists(guid'" + listGuidOHF + "')/fields?$select=InternalName,Choices&$filter=" +
+        var url = site + "/_api/web/lists(guid'" + guid + "')/fields?$select=InternalName,Choices&$filter=" +
                   encodeURIComponent("InternalName eq '_x00c1_rea'");
         $.ajax({ type: "GET", url: url, headers: { "Accept": "application/json;odata=verbose" } })
             .done(function (data) {
@@ -1290,7 +1319,7 @@ $(document).ready(function () {
                 var ch = (f && f.Choices && f.Choices.results) ? f.Choices.results : [];
                 d.resolve(ch.map(function (c) { return String(c).trim(); }).filter(Boolean));
             })
-            .fail(function (xhr) { console.warn("Não foi possível ler as opções de Área da lista OHF:", xhr && xhr.responseText); d.resolve([]); });
+            .fail(function (xhr) { console.warn("Não foi possível ler as opções de Área da lista " + nomeListaTurnos(guid) + ":", xhr && xhr.responseText); d.resolve([]); });
         return d.promise();
     }
 
@@ -1380,28 +1409,36 @@ $(document).ready(function () {
 
     // ================= Carregamento =================
 
+    // Uma lista por turnos: registos, colunas Hydra, opções de Área e Unidades (resolve sempre)
+    function carregarListaTurnos(lt) {
+        return $.when(
+            obterLista(urlListaTurnos(lt.guid), lt.nome),
+            obterOHFHydra(lt.guid),
+            obterOpcoesAreaOHF(lt.guid),
+            obterUnidades(lt.guid)
+        ).then(function (itens, extra, opcoes, unidades) {
+            return { lt: lt, itens: itens || [], extra: extra || [], opcoes: opcoes || [], unidades: unidades || {} };
+        });
+    }
+
     function carregarTodasAsListas() {
-        $.when(
+        $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
-            obterLista(urlOHF, 'OHF | Plano Produção'),
-            obterOpcoesAreaOHF(),
-            obterOHFHydra(),
             obterHydra(),
             obterProdHydra(),
-            obterUnidades(listGuidProd),
-            obterUnidades(listGuidOHF)
-        ).done(function (resProd, resEnsaio, resOHF, opcoesAreaOHF, resOHFHydra, resHydra, resProdHydra, unidadesProd, unidadesOHF) {
+            obterUnidades(listGuidProd)
+        ].concat(LISTAS_TURNOS.map(carregarListaTurnos))).done(function (resProd, resEnsaio, resHydra, resProdHydra, unidadesProd) {
+            var listasTurnos = Array.prototype.slice.call(arguments, 5);
             unidadeAreaCC = {};
             var extraProd = {};
             (resProdHydra || []).forEach(function (x) { extraProd[String(x.ID)] = x; });
-            // Hydra: quantidades por turno e colunas Hydra da lista OHF
+            // Hydra: quantidades por turno
             indexarHydra(resHydra);
-            var extraOHF = {};
-            (resOHFHydra || []).forEach(function (x) { extraOHF[String(x.ID)] = x; });
             allEvents = [];
             areaCCMap = {};
-            areasTurnos = new Set(opcoesAreaOHF);
+            areasTurnos = new Set();
+            listasTurnos.forEach(function (L) { L.opcoes.forEach(function (a) { areasTurnos.add(a); }); });
 
             $.each(resProd, function (index, value) {
                 if (value.Data && moment(value.Data).format('YYYY-MM-DD') >= DATA_MINIMA) {
@@ -1481,7 +1518,11 @@ $(document).ready(function () {
                 }
             });
 
-            $.each(resOHF, function (index, value) {
+            // Listas por turnos (OHF, OSP & OSR, ...): todas com as mesmas colunas
+            listasTurnos.forEach(function (L) {
+            var guidLista = L.lt.guid, unidadesOHF = L.unidades, extraOHF = {};
+            L.extra.forEach(function (x) { extraOHF[String(x.ID)] = x; });
+            $.each(L.itens, function (index, value) {
                 if (!value.Data) return;
                 var dia = moment(value.Data).format('YYYY-MM-DD');
                 if (dia < DATA_MINIMA) return;
@@ -1492,6 +1533,8 @@ $(document).ready(function () {
 
                 allEvents.push({
                     tipoLista: 'OHF',
+                    listGuid: guidLista,
+                    uid: uidRegisto(guidLista, value.ID),
                     title: value.KA ? String(value.KA).trim() : 'Sem KA',
                     start: dia,
                     dataOriginal: value.Data,
@@ -1528,6 +1571,7 @@ $(document).ready(function () {
                     registarAreaCC(areaBruta, campoCC, true, unidadesOHF[String(value.ID)] || '');
                     areasTurnos.add(areaBruta);
                 }
+            });
             });
 
             // Quantidades do Hydra das ordens OPA/OPT (depois de todas carregadas)
@@ -1966,7 +2010,7 @@ $(document).ready(function () {
             var resto = lista.filter(function (e) { return continua.indexOf(e) === -1; }).sort(porPrioridade);
             continua.sort(porPrioridade);
             continua.forEach(function (e) { e.continuaTurnoAnterior = true; e.cadeiaId = ultimaCadeia; });
-            resto.forEach(function (e) { e.continuaTurnoAnterior = false; e.cadeiaId = e.tipoLista + '-' + e.id; });
+            resto.forEach(function (e) { e.continuaTurnoAnterior = false; e.cadeiaId = e.tipoLista + '-' + (e.uid || e.id); });
             grupos[k] = continua.concat(resto);
             grupos[k].forEach(function (e) {
                 if (e.tipoLista === 'OHF') (cadeias[e.cadeiaId] = cadeias[e.cadeiaId] || []).push(e);
@@ -2014,7 +2058,7 @@ $(document).ready(function () {
                     e.herdado = e.herdado || {};
                     if (res) {
                         e[campo] = res.valor;
-                        e.herdado[campo] = String(res.origemId) !== String(e.id) && estadoValidacao(orig) !== estadoValidacao(res.valor);
+                        e.herdado[campo] = String(res.origemId) !== String(e.uid) && estadoValidacao(orig) !== estadoValidacao(res.valor);
                     } else {
                         e[campo] = orig;
                         e.herdado[campo] = false;
@@ -2075,7 +2119,7 @@ $(document).ready(function () {
                 var lista = mapa[ds + '|' + t.chave] || [];
                 html += '<td class="turno-celula ' + t.classe + (ds === hoje ? ' hoje' : '') + '">';
                 lista.forEach(function (evt) {
-                    html += '<div class="' + classeCartao(evt) + ' turno-evento" data-tipo="' + evt.tipoLista + '" data-id="' + escHtml(evt.id) + '" title="Ver detalhes">' + cartaoInnerHtml(evt) + '</div>';
+                    html += '<div class="' + classeCartao(evt) + ' turno-evento" data-tipo="' + evt.tipoLista + '" data-id="' + escHtml(evt.uid || evt.id) + '" title="Ver detalhes">' + cartaoInnerHtml(evt) + '</div>';
                 });
                 html += '</td>';
             });
@@ -2090,7 +2134,7 @@ $(document).ready(function () {
     $('#shiftCalendar').on('click', '.turno-evento', function () {
         var id = String($(this).attr('data-id'));
         var tipo = $(this).attr('data-tipo');
-        var evt = allEvents.filter(function (x) { return x.tipoLista === tipo && String(x.id) === id; })[0];
+        var evt = allEvents.filter(function (x) { return x.tipoLista === tipo && String(x.uid || x.id) === id; })[0];
         if (evt) abrirModalDetalhes(evt);
     });
 
@@ -2934,7 +2978,7 @@ $(document).ready(function () {
                 $('#lblTotalFaltaOHF').html(faltaHtml(event.cadeiaTotal, event.cadeiaProduzida));
             }
 
-            $('#btnEditarItem').attr('href', urlEditar(listGuidOHF, event.id)).text('Formulário completo').addClass('btn-ohf-form');
+            $('#btnEditarItem').attr('href', urlEditar(event.listGuid || listGuidOHF, event.id)).text('Formulário completo').addClass('btn-ohf-form');
             // Edição no próprio popup: o Status e as validações ficam editáveis aqui
             $('#containerValidacoes').hide();
             preencherEdicaoOHF(event);
