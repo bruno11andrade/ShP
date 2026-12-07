@@ -1401,8 +1401,12 @@ $(document).ready(function () {
                         .fail(function (xhr3) { console.error("Erro na Lista " + nome + ":", xhr3 && xhr3.responseText); d.resolve([]); });
                 });
         };
+        // O SharePoint responde 400 com «O campo ou propriedade "X" não existe» (o «ã» pode vir
+        // escrito como \u00e3 no texto da resposta)
         var colunaEmFalta = function (xhr) {
-            return /n\u00e3o existe|does not exist|não existe/i.test(String(xhr && xhr.responseText));
+            var t = String((xhr && xhr.responseText) || '');
+            try { t += ' ' + JSON.parse(t).error.message.value; } catch (e) { /* resposta sem JSON */ }
+            return /n(\\u00e3|\u00e3|a)o existe|does not exist/i.test(t);
         };
 
         lerTodasAsPaginas(urlFiltrado)
