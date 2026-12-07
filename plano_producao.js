@@ -539,16 +539,31 @@ $(document).ready(function () {
     // Nota: o campo interno "_x00c1_rea" é devolvido pela REST API como "OData__x00c1_rea".
     // Para ligar outra lista com as mesmas colunas, basta acrescentá-la aqui.
     var listGuidOHF = "95EC5EF9-D77B-4C96-B0B0-7409E4365325";
+    // colunas: nomes internos que mudam de lista para lista (null = a lista não tem a coluna)
     var LISTAS_TURNOS = [
-        { guid: listGuidOHF, nome: 'OHF | Plano Produção' },
-        { guid: '4D4B39C5-CE6C-4158-AE8B-A9E31C9D6644', nome: 'OSP & OSR | Plano Produção' }
+        { guid: listGuidOHF, nome: 'OHF | Plano Produção',
+          colunas: { dispFerramenta: 'DisponibilidadeFerramenta', dispMP: 'DisponibilidadeMP', mpAbastecida: 'MPAbastecida',
+                     prioridade: 'Prioridade', qtdTotalDia: 'QtdTotalDia', hydra: true } },
+        { guid: '4D4B39C5-CE6C-4158-AE8B-A9E31C9D6644', nome: 'OSP & OSR | Plano Produção',
+          colunas: { dispFerramenta: 'Disponibilidade_x0020_Ferramenta', dispMP: 'Disponibilidade_x0020_MP', mpAbastecida: 'MP_x0020_Abastecida',
+                     prioridade: null, qtdTotalDia: null, hydra: false } }
     ];
-    function urlListaTurnos(guid) {
-        return site + "/_api/web/lists(guid'" + guid + "')/items?$select=ID,OData__x00c1_rea,CC,Data,DataProducao,KA,Turno,Status,Qtd_x0020_Planeada,Horas_x0020_Produ_x00e7__x00e3_o,Prioridade,DisponibilidadeFerramenta,DisponibilidadeMP,MPAbastecida,Qtd_x0020_Produzida,QtdTotalDia,Modified,Created";
+    function listaTurnos(guid) {
+        return LISTAS_TURNOS.filter(function (x) { return x.guid === (guid || listGuidOHF); })[0] || LISTAS_TURNOS[0];
     }
-    function nomeListaTurnos(guid) {
-        var l = LISTAS_TURNOS.filter(function (x) { return x.guid === guid; })[0];
-        return l ? l.nome : 'OHF';
+    function nomeListaTurnos(guid) { return listaTurnos(guid).nome; }
+    // Nome interno de uma coluna editável na lista do registo (status, validações, comentários)
+    function nomeColuna(guid, prop) {
+        var c = listaTurnos(guid).colunas;
+        if (c[prop]) return c[prop];
+        return { status: 'Status', comentarios: 'Coment_x00e1_rios' }[prop];
+    }
+    function urlListaTurnos(lt) {
+        var c = lt.colunas;
+        var sel = ['ID', 'OData__x00c1_rea', 'CC', 'Data', 'DataProducao', 'KA', 'Turno', 'Status', 'Qtd_x0020_Planeada',
+                   'Horas_x0020_Produ_x00e7__x00e3_o', c.prioridade, c.dispFerramenta, c.dispMP, c.mpAbastecida,
+                   'Qtd_x0020_Produzida', c.qtdTotalDia, 'Modified', 'Created'].filter(Boolean);
+        return site + "/_api/web/lists(guid'" + lt.guid + "')/items?$select=" + sel.join(',');
     }
     // Identificador único de um registo (as listas podem ter IDs iguais)
     function uidRegisto(guid, id) {
@@ -651,7 +666,11 @@ $(document).ready(function () {
     };
     function validacoesOHF(area) {
         var a = String(area || '').trim().toUpperCase();
-        return VALIDACOES_OHF[a] || VALIDACOES_OHF['default'];
+        if (VALIDACOES_OHF[a]) return VALIDACOES_OHF[a];
+        // Áreas numeradas (OSP1, OSR2, ...) usam a regra do prefixo (OSP, OSR)
+        var prefixo = Object.keys(VALIDACOES_OHF).filter(function (k) { return k !== 'default' && a.indexOf(k) === 0; })
+                                                .sort(function (x, y) { return y.length - x.length; })[0];
+        return prefixo ? VALIDACOES_OHF[prefixo] : VALIDACOES_OHF['default'];
     }
 
     // ---------- Gravar na lista OHF as validações partilhadas da sequência ----------
@@ -794,6 +813,13 @@ $(document).ready(function () {
     // Colunas Hydra de uma lista por turnos (podem ainda não existir): resolve sempre
     function obterOHFHydra(guid) {
         var d = $.Deferred();
+        if (!listaTurnos(guid).colunas.hydra) {
+            // Lista ainda sem as colunas Hydra: só os comentários
+            lerTodasAsPaginas(site + "/_api/web/lists(guid'" + guid + "')/items?$select=ID,Coment_x00e1_rios&$top=5000")
+                .done(function (r) { d.resolve(r); })
+                .fail(function () { d.resolve([]); });
+            return d.promise();
+        }
         lerTodasAsPaginas(urlTurnosHydra(guid) + '&$top=5000')
             .done(function (r) { d.resolve(r); })
             .fail(function (xhr) {
@@ -888,13 +914,6 @@ $(document).ready(function () {
     // ================= Edição no popup (OHF) =================
     var OPCOES_STATUS_OHF = ['Planeado', 'Preparada', 'Em curso', 'Produzido', 'Interrompido'];
     var OPCOES_VALIDACAO = ['OK', 'NOK', 'Pendente'];
-    var CAMPOS_EDICAO_OHF = {
-        status: 'Status',
-        dispFerramenta: 'DisponibilidadeFerramenta',
-        dispMP: 'DisponibilidadeMP',
-        mpAbastecida: 'MPAbastecida',
-        comentarios: 'Coment_x00e1_rios'
-    };
     var eventoEmEdicao = null;
 
     function opcoesHtml(opcoes, atual) {
@@ -958,7 +977,7 @@ $(document).ready(function () {
     function dadosEditadosOHF(evt) {
         var d = {};
         var muda = function (campo, valor, atual) {
-            if (String(valor === null ? '' : valor) !== String(atual === null || atual === undefined ? '' : atual)) d[CAMPOS_EDICAO_OHF[campo]] = valor;
+            if (String(valor === null ? '' : valor) !== String(atual === null || atual === undefined ? '' : atual)) d[nomeColuna(evt.listGuid, campo)] = valor;
         };
         muda('status', $('#edStatus').val() || null, textoValidacao(evt.status) || '');
         var vals = validacoesOHF(evt.area);
@@ -1052,7 +1071,7 @@ $(document).ready(function () {
     function aplicarGravado(evt, dados) {
         if (dados.hasOwnProperty('Status')) evt.status = dados.Status || '';
         ['dispFerramenta', 'dispMP', 'mpAbastecida'].forEach(function (prop) {
-            var nome = CAMPOS_EDICAO_OHF[prop];
+            var nome = nomeColuna(evt.listGuid, prop);
             if (dados.hasOwnProperty(nome)) {
                 evt[prop] = dados[nome] || '';
                 if (evt.valOrig) evt.valOrig[prop] = dados[nome] || '';
@@ -1204,7 +1223,7 @@ $(document).ready(function () {
         pendentes.forEach(function (p) {
             p.lista.forEach(function (e) {
                 var k = e.uid + '|' + p.prop;
-                if (!pedidos[k]) pedidos[k] = lerHistoricoCampo(e, CAMPOS_VALIDACAO_OHF[p.prop][0]);
+                if (!pedidos[k]) pedidos[k] = lerHistoricoCampo(e, nomeColuna(e.listGuid, p.prop));
             });
         });
         var chaves = Object.keys(pedidos);
@@ -1227,7 +1246,7 @@ $(document).ready(function () {
                 p.lista.forEach(function (e) {
                     if (estadoValidacao(e.valOrig[p.prop]) === estadoValidacao(valor)) return;
                     var a = alteracoes[e.uid] = alteracoes[e.uid] || { evt: e, dados: {} };
-                    a.dados[CAMPOS_VALIDACAO_OHF[p.prop][0]] = textoValidacao(valor);
+                    a.dados[nomeColuna(e.listGuid, p.prop)] = textoValidacao(valor);
                 });
             });
 
@@ -1265,7 +1284,7 @@ $(document).ready(function () {
                 }).done(function () {
                     ok++;
                     Object.keys(CAMPOS_VALIDACAO_OHF).forEach(function (prop) {
-                        var nome = CAMPOS_VALIDACAO_OHF[prop][0];
+                        var nome = nomeColuna(a.evt.listGuid, prop);
                         if (a.dados.hasOwnProperty(nome)) a.evt.valOrig[prop] = a.dados[nome];
                     });
                 }).fail(function (x) {
@@ -1472,7 +1491,7 @@ $(document).ready(function () {
     // Uma lista por turnos: registos, colunas Hydra, opções de Área e Unidades (resolve sempre)
     function carregarListaTurnos(lt) {
         return $.when(
-            obterLista(urlListaTurnos(lt.guid), lt.nome),
+            obterLista(urlListaTurnos(lt), lt.nome),
             obterOHFHydra(lt.guid),
             obterOpcoesAreaOHF(lt.guid),
             obterUnidades(lt.guid)
@@ -1482,7 +1501,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-07 (listas OHF + OSP & OSR)');
+        console.info('Cronograma PPMS · versão 2026-12-07b (listas OHF + OSP & OSR, colunas por lista)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -1581,7 +1600,7 @@ $(document).ready(function () {
 
             // Listas por turnos (OHF, OSP & OSR, ...): todas com as mesmas colunas
             listasTurnos.forEach(function (L) {
-            var guidLista = L.lt.guid, unidadesOHF = L.unidades, extraOHF = {};
+            var guidLista = L.lt.guid, col = L.lt.colunas, unidadesOHF = L.unidades, extraOHF = {};
             L.extra.forEach(function (x) { extraOHF[String(x.ID)] = x; });
             $.each(L.itens, function (index, value) {
                 if (!value.Data) return;
@@ -1606,16 +1625,16 @@ $(document).ready(function () {
                     status: value.Status || '',
                     qtdPlan: valorOuVazio(campoLista(value, ['Qtd_x0020_Planeada', 'Quantidade_x0020_Planeada'])),
                     qtdProduzida: valorOuVazio(campoLista(value, ['Qtd_x0020_Produzida', 'Quantidade_x0020_Produzida'])),
-                    qtdTotalDia: (value.QtdTotalDia !== undefined && value.QtdTotalDia !== null) ? value.QtdTotalDia : '',
+                    qtdTotalDia: col.qtdTotalDia ? valorOuVazio(value[col.qtdTotalDia]) : '',
                     modificado: value.Modified || '',
                     criado: value.Created || '',
                     // Valores originais da lista (as validações mostradas podem vir da sequência)
-                    valOrig: { dispFerramenta: value.DisponibilidadeFerramenta || '', dispMP: value.DisponibilidadeMP || '', mpAbastecida: value.MPAbastecida || '' },
-                    dispFerramenta: value.DisponibilidadeFerramenta || '',
-                    dispMP: value.DisponibilidadeMP || '',
-                    mpAbastecida: value.MPAbastecida || '',
+                    valOrig: { dispFerramenta: value[col.dispFerramenta] || '', dispMP: value[col.dispMP] || '', mpAbastecida: value[col.mpAbastecida] || '' },
+                    dispFerramenta: value[col.dispFerramenta] || '',
+                    dispMP: value[col.dispMP] || '',
+                    mpAbastecida: value[col.mpAbastecida] || '',
                     horasPlan: (value.Horas_x0020_Produ_x00e7__x00e3_o !== undefined && value.Horas_x0020_Produ_x00e7__x00e3_o !== null) ? value.Horas_x0020_Produ_x00e7__x00e3_o : '',
-                    prioridade: (value.Prioridade !== undefined && value.Prioridade !== null && value.Prioridade !== '' && !isNaN(parseInt(value.Prioridade))) ? parseInt(value.Prioridade) : 999,
+                    prioridade: (col.prioridade && value[col.prioridade] !== undefined && value[col.prioridade] !== null && value[col.prioridade] !== '' && !isNaN(parseInt(value[col.prioridade]))) ? parseInt(value[col.prioridade]) : 999,
                     // Hydra (ações Infowise B1/B2/B3) e campos editados no popup
                     dataProducao: value.DataProducao || '',
                     temColunasHydra: extra.hasOwnProperty('Qtd_x0020_Hydra_x0020_turno'),
