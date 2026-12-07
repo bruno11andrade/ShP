@@ -1489,19 +1489,37 @@ $(document).ready(function () {
     // ================= Carregamento =================
 
     // Uma lista por turnos: registos, colunas Hydra, opções de Área e Unidades (resolve sempre)
+    // Ajusta o mapa de colunas da lista às colunas que ela tem mesmo. Assim, quando se criam
+    // colunas novas numa lista (Prioridade, QtdTotalDia, colunas Hydra), a página passa a
+    // usá-las sem alterar o código.
+    function detetarColunas(lt, campos) {
+        if (!campos) return;
+        var c = lt.colunas;
+        var primeira = function (nomes) { return nomes.filter(function (n) { return campos[n]; })[0] || null; };
+        c.dispFerramenta = primeira([c.dispFerramenta, 'DisponibilidadeFerramenta', 'Disponibilidade_x0020_Ferramenta']) || c.dispFerramenta;
+        c.dispMP = primeira([c.dispMP, 'DisponibilidadeMP', 'Disponibilidade_x0020_MP']) || c.dispMP;
+        c.mpAbastecida = primeira([c.mpAbastecida, 'MPAbastecida', 'MP_x0020_Abastecida']) || c.mpAbastecida;
+        c.prioridade = primeira(['Prioridade']);
+        c.qtdTotalDia = primeira(['QtdTotalDia']);
+        c.hydra = !!(campos['Hydra_x0020_desde'] && campos['Qtd_x0020_Hydra_x0020_turno']);
+    }
+
     function carregarListaTurnos(lt) {
-        return $.when(
-            obterLista(urlListaTurnos(lt), lt.nome),
-            obterOHFHydra(lt.guid),
-            obterOpcoesAreaOHF(lt.guid),
-            obterUnidades(lt.guid)
-        ).then(function (itens, extra, opcoes, unidades) {
-            return { lt: lt, itens: itens || [], extra: extra || [], opcoes: opcoes || [], unidades: unidades || {} };
+        return obterCamposLista(lt.guid).then(function (campos) {
+            detetarColunas(lt, campos);
+            return $.when(
+                obterLista(urlListaTurnos(lt), lt.nome),
+                obterOHFHydra(lt.guid),
+                obterOpcoesAreaOHF(lt.guid),
+                obterUnidades(lt.guid)
+            ).then(function (itens, extra, opcoes, unidades) {
+                return { lt: lt, itens: itens || [], extra: extra || [], opcoes: opcoes || [], unidades: unidades || {} };
+            });
         });
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-07b (listas OHF + OSP & OSR, colunas por lista)');
+        console.info('Cronograma PPMS · versão 2026-12-07c (listas OHF + OSP & OSR, colunas detetadas)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
