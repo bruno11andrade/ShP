@@ -645,6 +645,8 @@ $(document).ready(function () {
     // Áreas não listadas usam o valor de 'default'.
     var VALIDACOES_OHF = {
         'OHF1': ['ferramenta', 'mp'],
+        'OSP': ['ferramenta', 'mp'],
+        'OSR': ['ferramenta', 'mp'],
         'default': ['ferramenta']
     };
     function validacoesOHF(area) {
@@ -797,7 +799,7 @@ $(document).ready(function () {
             .fail(function (xhr) {
                 // Sem as colunas Hydra (ainda não criadas): lê só os campos do popup
                 console.warn('Colunas Hydra da lista ' + nomeListaTurnos(guid) + ' ainda não disponíveis:', xhr && xhr.status);
-                lerTodasAsPaginas(site + "/_api/web/lists(guid'" + guid + "')/items?$select=ID,Coment_x00e1_rios&$top=5000")
+                lerTodasAsPaginas(site + "/_api/web/lists(guid'" + guid + "')/items?$top=5000")
                     .done(function (r) { d.resolve(r); })
                     .fail(function () { d.resolve([]); });
             });
@@ -1001,9 +1003,41 @@ $(document).ready(function () {
         return dados.Status === 'Produzido' ? refrescarHydra() : $.Deferred().resolve().promise();
     }
 
+    function valorOuVazio(v) { return (v === undefined || v === null) ? '' : v; }
+
+    // Colunas (nomes internos) de cada lista por turnos: na gravação só seguem as que a lista
+    // tem (uma lista nova pode ainda não ter todas as colunas da OHF)
+    var camposLista = {};   // guid -> pedido com { nomeInterno: true }
+    function obterCamposLista(guid) {
+        if (!camposLista[guid]) {
+            var d = $.Deferred();
+            $.ajax({ type: 'GET', url: site + "/_api/web/lists(guid'" + guid + "')/fields?$select=InternalName&$top=1000",
+                     headers: { 'Accept': 'application/json;odata=verbose' } })
+                .done(function (r) {
+                    var m = {};
+                    ((r && r.d && r.d.results) || []).forEach(function (f) { m[f.InternalName] = true; });
+                    d.resolve(m);
+                })
+                .fail(function () { d.resolve(null); });   // sem a lista de colunas: envia tudo
+            camposLista[guid] = d.promise();
+        }
+        return camposLista[guid];
+    }
+    function soColunasExistentes(dados, campos, guid) {
+        if (!campos) return dados;
+        var out = {};
+        Object.keys(dados).forEach(function (k) {
+            if (campos[k]) out[k] = dados[k];
+            else console.warn('A lista ' + nomeListaTurnos(guid) + ' não tem a coluna ' + k + ': valor não gravado.');
+        });
+        return out;
+    }
+
     function gravarOHF(evt, dados) {
         var guid = evt.listGuid || listGuidOHF;
-        return $.when(obterDigest(), obterTipoItemOHF(guid)).then(function (digest, tipo) {
+        return $.when(obterDigest(), obterTipoItemOHF(guid), obterCamposLista(guid)).then(function (digest, tipo, campos) {
+            dados = soColunasExistentes(dados, campos, guid);
+            if (!Object.keys(dados).length) return $.Deferred().resolve().promise();
             return $.ajax({
                 type: 'POST',
                 url: site + "/_api/web/lists(guid'" + guid + "')/items(" + evt.id + ")",
@@ -1209,9 +1243,9 @@ $(document).ready(function () {
     function gravarValidacoes(alteracoes) {
         var guids = [];
         alteracoes.forEach(function (a) { var g = a.evt.listGuid || listGuidOHF; if (guids.indexOf(g) === -1) guids.push(g); });
-        $.when.apply($, [obterDigest()].concat(guids.map(obterTipoItemOHF))).done(function (digest) {
-            var tipos = {}, args = arguments;
-            guids.forEach(function (g, n) { tipos[g] = args[n + 1]; });
+        $.when.apply($, [obterDigest()].concat(guids.map(obterTipoItemOHF), guids.map(obterCamposLista))).done(function (digest) {
+            var tipos = {}, campos = {}, args = arguments;
+            guids.forEach(function (g, n) { tipos[g] = args[n + 1]; campos[g] = args[guids.length + n + 1]; });
             var i = 0, ok = 0;
             (function seguinte() {
                 if (i >= alteracoes.length) {
@@ -1220,7 +1254,7 @@ $(document).ready(function () {
                 }
                 var a = alteracoes[i++];
                 var guidA = a.evt.listGuid || listGuidOHF;
-                var corpo = $.extend({ __metadata: { type: tipos[guidA] } }, a.dados);
+                var corpo = $.extend({ __metadata: { type: tipos[guidA] } }, soColunasExistentes(a.dados, campos[guidA], guidA));
                 $.ajax({
                     type: 'POST',
                     url: site + "/_api/web/lists(guid'" + guidA + "')/items(" + a.evt.id + ")",
@@ -1353,14 +1387,36 @@ $(document).ready(function () {
         var urlFiltrado = urlBase + "&$filter=" + encodeURIComponent("Data ge datetime'" + dataFiltro + "'") + "&$top=5000";
         var urlCompleto = urlBase + "&$top=5000";
 
+        // Sem $select: se a lista ainda não tiver alguma das colunas pedidas, o SharePoint
+        // recusa o pedido todo; assim lê as colunas que existirem
+        var semSelect = function () {
+            var base = urlBase.replace(/\$select=[^&]*&?/, '').replace(/[?&]$/, '');
+            base += (base.indexOf('?') === -1 ? '?' : '&');
+            console.warn("Lista " + nome + ": falta alguma coluna pedida; a ler sem escolher colunas.");
+            lerTodasAsPaginas(base + "$filter=" + encodeURIComponent("Data ge datetime'" + dataFiltro + "'") + "&$top=5000")
+                .done(function (r) { d.resolve(r); })
+                .fail(function () {
+                    lerTodasAsPaginas(base + "$top=5000")
+                        .done(function (r) { d.resolve(r); })
+                        .fail(function (xhr3) { console.error("Erro na Lista " + nome + ":", xhr3 && xhr3.responseText); d.resolve([]); });
+                });
+        };
+        var colunaEmFalta = function (xhr) {
+            return /n\u00e3o existe|does not exist|não existe/i.test(String(xhr && xhr.responseText));
+        };
+
         lerTodasAsPaginas(urlFiltrado)
             .done(function (r) { d.resolve(r); })
             .fail(function (xhr) {
+                if (colunaEmFalta(xhr)) { semSelect(); return; }
                 console.warn("Lista " + nome + ": filtro por Data recusado pelo servidor; a ler a lista completa em páginas. " +
                              "Sugestão: indexar a coluna 'Data' nesta lista.", xhr && xhr.responseText);
                 lerTodasAsPaginas(urlCompleto)
                     .done(function (r) { d.resolve(r); })
-                    .fail(function (xhr2) { console.error("Erro na Lista " + nome + ":", xhr2 && xhr2.responseText); d.resolve([]); });
+                    .fail(function (xhr2) {
+                        if (colunaEmFalta(xhr2)) { semSelect(); return; }
+                        console.error("Erro na Lista " + nome + ":", xhr2 && xhr2.responseText); d.resolve([]);
+                    });
             });
         return d.promise();
     }
@@ -1543,8 +1599,8 @@ $(document).ready(function () {
                     area: areaBruta,
                     turno: normalizarTurno(value.Turno),
                     status: value.Status || '',
-                    qtdPlan: (value.Qtd_x0020_Planeada !== undefined && value.Qtd_x0020_Planeada !== null) ? value.Qtd_x0020_Planeada : '',
-                    qtdProduzida: (value.Qtd_x0020_Produzida !== undefined && value.Qtd_x0020_Produzida !== null) ? value.Qtd_x0020_Produzida : '',
+                    qtdPlan: valorOuVazio(campoLista(value, ['Qtd_x0020_Planeada', 'Quantidade_x0020_Planeada'])),
+                    qtdProduzida: valorOuVazio(campoLista(value, ['Qtd_x0020_Produzida', 'Quantidade_x0020_Produzida'])),
                     qtdTotalDia: (value.QtdTotalDia !== undefined && value.QtdTotalDia !== null) ? value.QtdTotalDia : '',
                     modificado: value.Modified || '',
                     criado: value.Created || '',
