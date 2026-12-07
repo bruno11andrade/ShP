@@ -1482,6 +1482,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
+        console.info('Cronograma PPMS · versão 2026-12-07 (listas OHF + OSP & OSR)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
