@@ -887,8 +887,19 @@ $(document).ready(function () {
                 evt.qtdHydra = evt.qtdHydraFechados;
                 evt.hydraFonte = 'lista';
             }
+        } else if (textoValidacao(evt.status).toLowerCase() === 'em curso') {
+            // Em curso sem «Hydra desde» (a ação B1 ainda não a gravou na lista): mostra o turno
+            // atual do Hydra, como provisório, para a quantidade não desaparecer ao atualizar
+            var agora = turnoReal(moment());
+            var q = qtdHydraDe(evt.cc, evt.title, agora.dia, agora.turno);
+            evt.turnoHydra = agora;
+            evt.qtdHydraTurnoAoVivo = q;
+            if (q !== null) {
+                evt.qtdHydra = q;
+                evt.hydraFonte = 'aovivo';
+            }
         }
-        // Sem «Hydra desde» o registo ainda não começou: o 0 da lista não é produção
+        // Sem «Hydra desde» e sem estar Em curso o registo ainda não começou: o 0 da lista não é produção
     }
 
     function numOuNulo(v) {
@@ -1502,6 +1513,8 @@ $(document).ready(function () {
         c.prioridade = primeira(['Prioridade']);
         c.qtdTotalDia = primeira(['QtdTotalDia']);
         c.hydra = !!(campos['Hydra_x0020_desde'] && campos['Qtd_x0020_Hydra_x0020_turno']);
+        console.info('Lista ' + lt.nome + ': colunas Hydra ' + (c.hydra ? 'encontradas' : 'NÃO encontradas (Hydra_x0020_desde / Qtd_x0020_Hydra_x0020_turno)') +
+                     ' · Prioridade ' + (c.prioridade ? 'sim' : 'não') + ' · QtdTotalDia ' + (c.qtdTotalDia ? 'sim' : 'não'));
     }
 
     function carregarListaTurnos(lt) {
@@ -1519,7 +1532,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-07c (listas OHF + OSP & OSR, colunas detetadas)');
+        console.info('Cronograma PPMS · versão 2026-12-09 (listas OHF + OSP & OSR, colunas detetadas)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
