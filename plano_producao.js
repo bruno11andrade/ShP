@@ -282,6 +282,8 @@
     #btnEditarItem.btn-ohf-form { background: none !important; border: none !important; color: #0056b3 !important; min-width: 0 !important; font-weight: 600 !important; text-decoration: underline; }
     .ohf-ajuda { font-size: 11px; color: #6f6e69; padding: 6px 15px 0; line-height: 1.35; }
     .ohf-ajuda b { color: #52514e; }
+    .ed-auto { display: inline-block; cursor: default; }
+    .ed-auto-nota { font-size: 11px; color: #6f6e69; margin-top: 4px; }
     /* Hoje: uma só moldura azul à volta da coluna inteira, como no calendário */
     .gk-tabela th.gk-hoje { box-shadow: inset 2px 0 #007bff, inset -2px 0 #007bff, inset 0 2px #007bff; color: #007bff; }
     .gk-tabela td.gk-hoje { box-shadow: inset 2px 0 #007bff, inset -2px 0 #007bff; }
@@ -507,7 +509,7 @@
                                 <div class="col-7 modal-metadata-label seq-ohf" style="display:none;">Falta Produzir:</div>
                                 <div class="col-5 modal-metadata-value seq-ohf" id="lblTotalFaltaOHF" style="display:none;">-</div>
 
-                                <div class="col-12 ohf-ajuda">A <b>Qtd Produzida</b> vem do Hydra e fica gravada quando o registo passa a <b>Produzido</b>. Basta mudar o <b>Status</b> em baixo e carregar em <b>Guardar</b>.</div>
+                                <div class="col-12 ohf-ajuda" id="ohfAjuda">A <b>Qtd Produzida</b> vem do Hydra e fica gravada quando o registo passa a <b>Produzido</b>. Basta mudar o <b>Status</b> em baixo e carregar em <b>Guardar</b>.</div>
                             </div>
                         </div>
                     </div>
@@ -516,7 +518,7 @@
                 <div id="ohfEdicao" class="ohf-edicao" style="display:none;">
                     <div class="modal-section-title">Registo do turno</div>
                     <div class="row">
-                        <div class="col-12 ed-campo"><label>Status</label><select id="edStatus" class="ed-oculto"></select><div class="ed-opcoes ed-opcoes-status" data-para="edStatus"></div></div>
+                        <div class="col-12 ed-campo"><label id="edStatusLabel">Status</label><select id="edStatus" class="ed-oculto"></select><div class="ed-opcoes ed-opcoes-status" data-para="edStatus"></div></div>
                         <div class="col-4 ed-campo ed-ferramenta"><label>Ferramenta</label><select id="edFerramenta" class="ed-oculto"></select><div class="ed-opcoes" data-para="edFerramenta"></div></div>
                         <div class="col-4 ed-campo ed-mp"><label>Matéria-Prima</label><select id="edMP" class="ed-oculto"></select><div class="ed-opcoes" data-para="edMP"></div></div>
                         <div class="col-4 ed-campo ed-abast"><label>Abastecimento</label><select id="edAbast" class="ed-oculto"></select><div class="ed-opcoes" data-para="edAbast"></div></div>
@@ -956,7 +958,10 @@ $(document).ready(function () {
             d.evt.extrato.porRecuperar = d.falta;
             d.evt.extrato.recuperado += x;
             d.evt.extrato.recuperadoEm.push({ rotulo: rotulo, qtd: x });
-            if (d.falta <= 0) dividas.shift();
+            if (d.falta <= 0) {
+                d.evt.extrato.estado = 'Produzido';      // já tudo recuperado
+                dividas.shift();
+            }
         }
         return disponivel;
     }
@@ -1023,7 +1028,7 @@ $(document).ready(function () {
                     if (base === 0 || x.cumprimento >= EXTRATO_CUMPRIDO) {
                         x.estado = 'Produzido';
                         x.perdoado = faltaPropria + somaDividas(dividas);   // diferença que não transita
-                        dividas.forEach(function (d) { d.evt.extrato.porRecuperar = 0; d.evt.extrato.fechadoPor = rotulo; });
+                        dividas.forEach(function (d) { d.evt.extrato.porRecuperar = 0; d.evt.extrato.fechadoPor = rotulo; d.evt.extrato.estado = 'Produzido'; });
                         dividas.length = 0;
                     } else {
                         x.estado = 'Parcial';
@@ -1156,14 +1161,30 @@ $(document).ready(function () {
         var $op = $(this);
         var idSelect = $op.closest('.ed-opcoes').attr('data-para');
         $('#' + idSelect).val($op.attr('data-valor'));
+        if (idSelect === 'edStatus') statusTocado = true;
         $op.siblings().removeClass('ativo');
         $op.addClass('ativo');
     });
 
+    // Linhas com extrato: o Status é calculado com o Hydra; à mão só se marca a carga como
+    // Preparada (enquanto o turno não começou a produzir)
+    var statusTocado = false;
+    function podeMarcarPreparada(evt) {
+        return !!evt.extrato && !evt.extrato.terminou && !(evt.extrato.produzido > 0);
+    }
+
     function preencherEdicaoOHF(evt) {
         eventoEmEdicao = evt;
+        statusTocado = false;
         var vals = validacoesOHF(evt.area);
-        $('#edStatus').html(opcoesHtml(OPCOES_STATUS_OHF, evt.status));
+        var auto = !!evt.extrato, prep = textoValidacao(evt.status).toLowerCase() === 'preparada';
+        if (!auto) $('#edStatus').html(opcoesHtml(OPCOES_STATUS_OHF, evt.status));
+        else if (podeMarcarPreparada(evt)) $('#edStatus').html(opcoesHtml(['Planeado', 'Preparada'], prep ? 'Preparada' : 'Planeado'));
+        else $('#edStatus').html(opcoesHtml([textoValidacao(evt.status) || 'Planeado'], evt.status));
+        $('#edStatusLabel').text(auto ? (podeMarcarPreparada(evt) ? 'Carga' : 'Status (automático)') : 'Status');
+        $('#ohfAjuda').html(auto
+            ? 'O <b>Status</b> e a <b>quantidade</b> são calculados com o Hydra. Aqui só se marca a carga como <b>Preparada</b>, as validações e os comentários.'
+            : 'A <b>Qtd Produzida</b> vem do Hydra e fica gravada quando o registo passa a <b>Produzido</b>. Basta mudar o <b>Status</b> em baixo e carregar em <b>Guardar</b>.');
         $('#edFerramenta').html(opcoesHtml(OPCOES_VALIDACAO, evt.dispFerramenta));
         $('#edMP').html(opcoesHtml(OPCOES_VALIDACAO, evt.dispMP));
         $('#edAbast').html(opcoesHtml(OPCOES_VALIDACAO, evt.mpAbastecida));
@@ -1172,6 +1193,12 @@ $(document).ready(function () {
         $('.ed-abast').toggle(vals.indexOf('abast') !== -1);
         $('#edComentarios').val(evt.comentarios || '');
         ['edStatus', 'edFerramenta', 'edMP', 'edAbast'].forEach(desenharOpcoes);
+        if (auto && !podeMarcarPreparada(evt)) {
+            var est = evt.extrato.estado;
+            $('.ed-opcoes-status').html('<span class="legend-card ed-auto ' + (est === 'Parcial' ? 'st-parcial' : classeStatus(est)) + '" title="Calculado automaticamente com o Hydra">' +
+                '<span class="pp-status"><i></i>' + escHtml(est) + '</span></span>' +
+                '<div class="ed-auto-nota">Calculado com o Hydra: o turno já começou, por isso não se muda à mão.</div>');
+        }
         $('#edMensagem').text('').removeClass('erro ok');
         $('#ohfEdicao').show();
     }
@@ -1182,7 +1209,8 @@ $(document).ready(function () {
         var muda = function (campo, valor, atual) {
             if (String(valor === null ? '' : valor) !== String(atual === null || atual === undefined ? '' : atual)) d[nomeColuna(evt.listGuid, campo)] = valor;
         };
-        muda('status', $('#edStatus').val() || null, textoValidacao(evt.status) || '');
+        // Linhas com extrato: o Status só segue para a lista se foi mexido (Preparada / Planeado)
+        if (!evt.extrato || statusTocado) muda('status', $('#edStatus').val() || null, textoValidacao(evt.status) || '');
         var vals = validacoesOHF(evt.area);
         if (vals.indexOf('ferramenta') !== -1) muda('dispFerramenta', $('#edFerramenta').val() || null, textoValidacao(evt.dispFerramenta));
         if (vals.indexOf('mp') !== -1) muda('dispMP', $('#edMP').val() || null, textoValidacao(evt.dispMP));
@@ -1736,7 +1764,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-10 (extrato por CC + KA · fase 1)');
+        console.info('Cronograma PPMS · versão 2026-12-10b (extrato · fase 1 · Status automático)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2582,11 +2610,9 @@ $(document).ready(function () {
         if (x.terminou) {
             if (x.sobra > 0) b.push('<span class="pp-badge bem" title="Produzido a mais: abate nas linhas seguintes deste KA">+' + fmtQ(x.sobra) + ' adiantado</span>');
             if (x.estado === 'Produzido' && x.perdoado > 0) b.push('<span class="pp-badge info" title="Cumpriu ≥ 85%: a diferença não transita">fechado a ' + Math.round(100 * x.cumprimento) + '%</span>');
-            if (x.estado === 'Parcial') {
-                if (x.porRecuperar > 0) b.push('<span class="pp-badge mal" title="' + escHtml(x.aRecuperarEm ? 'Passa para ' + x.aRecuperarEm : 'Sem nova linha deste KA: por recuperar') + '">−' + fmtQ(x.porRecuperar) + (x.aRecuperarEm ? ' → transita' : ' por recuperar') + '</span>');
-                if (x.recuperado > 0) b.push('<span class="pp-badge bem" title="' + escHtml(x.recuperadoEm.map(function (r) { return r.rotulo + ': ' + fmtQ(r.qtd); }).join('\n')) + '">' + fmtQ(x.recuperado) + ' recuperado</span>');
-                if (x.porRecuperar <= 0 && x.fechadoPor) b.push('<span class="pp-badge info">fechado em ' + escHtml(x.fechadoPor) + '</span>');
-            }
+            if (x.porRecuperar > 0) b.push('<span class="pp-badge mal" title="' + escHtml(x.aRecuperarEm ? 'Passa para ' + x.aRecuperarEm : 'Sem nova linha deste KA: por recuperar') + '">−' + fmtQ(x.porRecuperar) + (x.aRecuperarEm ? ' → transita' : ' por recuperar') + '</span>');
+            if (x.recuperado > 0) b.push('<span class="pp-badge bem" title="' + escHtml(x.recuperadoEm.map(function (r) { return r.rotulo + ': ' + fmtQ(r.qtd); }).join('\n')) + '">' + (x.porRecuperar > 0 ? '' : '✔ ') + fmtQ(x.recuperado) + ' recuperado</span>');
+            if (x.porRecuperar <= 0 && x.fechadoPor) b.push('<span class="pp-badge info" title="A linha seguinte cumpriu ≥ 85% do que havia a fazer">fechado em ' + escHtml(x.fechadoPor) + '</span>');
         }
         if (b.length) h += '<div class="pp-badges">' + b.join('') + '</div>';
         return h;
@@ -2604,10 +2630,9 @@ $(document).ready(function () {
         if (x.cumprimento !== null) h += '<tr><td>Cumprimento</td><td>' + Math.round(100 * x.cumprimento) + '%</td></tr>';
         h += '<tr><td>Estado calculado</td><td>' + escHtml(x.estado) + '</td></tr>';
         if (x.sobra > 0) h += '<tr><td style="color:#176e17">Adiantado para as linhas seguintes</td><td style="color:#176e17">+' + fmtQ(x.sobra) + '</td></tr>';
-        if (x.estado === 'Parcial') {
-            if (x.porRecuperar > 0) h += '<tr><td style="color:#b00000">' + (x.aRecuperarEm ? 'Transita para ' + escHtml(x.aRecuperarEm) : 'Por recuperar') + '</td><td style="color:#b00000">−' + fmtQ(x.porRecuperar) + '</td></tr>';
-            x.recuperadoEm.forEach(function (r) { h += '<tr><td style="color:#176e17">Recuperado em ' + escHtml(r.rotulo) + '</td><td style="color:#176e17">' + fmtQ(r.qtd) + '</td></tr>'; });
-        }
+        if (x.porRecuperar > 0) h += '<tr><td style="color:#b00000">' + (x.aRecuperarEm ? 'Transita para ' + escHtml(x.aRecuperarEm) : 'Por recuperar') + '</td><td style="color:#b00000">−' + fmtQ(x.porRecuperar) + '</td></tr>';
+        x.recuperadoEm.forEach(function (r) { h += '<tr><td style="color:#176e17">Recuperado em ' + escHtml(r.rotulo) + '</td><td style="color:#176e17">' + fmtQ(r.qtd) + '</td></tr>'; });
+        if (x.fechadoPor && x.porRecuperar <= 0) h += '<tr><td>Fechado em ' + escHtml(x.fechadoPor) + ' (≥ 85%)</td><td></td></tr>';
         if (x.perdoado > 0) h += '<tr><td>Diferença que não transita (≥ 85%)</td><td>' + fmtQ(x.perdoado) + '</td></tr>';
         h += '</table><div class="ext-nota">Calculado pela página (fase de teste: ainda não grava na lista). ' +
              (x.terminou ? (x.confirmado ? 'Turno fechado no Hydra.' : 'Turno terminado; à espera do fecho (Closed) no Hydra.') : (x.decorre ? 'Turno a decorrer.' : 'Turno por começar: o herdado é uma previsão.')) +
