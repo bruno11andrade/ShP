@@ -1886,7 +1886,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-12h (nada passa de semana)');
+        console.info('Cronograma PPMS · versão 2026-12-12i (falta de cada linha só a sua)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2776,7 +2776,15 @@ $(document).ready(function () {
     }
 
     // O que ainda falta dos que a linha tinha a fazer: a sua falta + o herdado ainda não recuperado
+    // Falta de uma linha: turno fechado = só a SUA falta (o herdado que ainda falta continua na
+    // linha de onde veio; o cartão «Por recuperar» mostra a soma de todas)
     function emFaltaExtrato(x) {
+        if (!x.terminou) return Math.max(0, x.aFazer - x.produzido);
+        return x.porRecuperar;
+    }
+
+    // Tudo o que ainda falta dos que a linha tinha a fazer (a sua falta + o herdado ainda por recuperar)
+    function emFaltaComHerdado(x) {
         if (!x.terminou) return Math.max(0, x.aFazer - x.produzido);
         return x.porRecuperar + x.origens.reduce(function (a, o) {
             return a + Math.min(o.falta, (o.evt && o.evt.extrato) ? o.evt.extrato.porRecuperar : 0);
@@ -2786,7 +2794,7 @@ $(document).ready(function () {
     // Feito real de uma linha: o que fez no próprio turno + o que foi recuperado depois
     function feitoRealExtrato(x) {
         if (!x.terminou) return x.produzido;
-        return x.produzido + Math.max(0, x.aFazer - x.produzido - emFaltaExtrato(x) - (x.perdoado || 0));
+        return x.produzido + Math.max(0, x.aFazer - x.produzido - emFaltaComHerdado(x) - (x.perdoado || 0));
     }
 
     // Três números do cartão: Planeado · A fazer (em cima) e Falta (em baixo, pintada)
@@ -2923,13 +2931,13 @@ $(document).ready(function () {
         }
         if (x.terminou && falta > 0) {
             var partes = [];
-            if (x.porRecuperar > 0) partes.push(fmtQ(x.porRecuperar) + ' deste turno');
             x.origens.forEach(function (o) {
                 var f = Math.min(o.falta, (o.evt && o.evt.extrato) ? o.evt.extrato.porRecuperar : 0);
-                if (f > 0) partes.push(fmtQ(f) + ' de ' + o.rotulo);
+                if (f > 0) partes.push(fmtQ(f) + ' em ' + o.rotulo);
             });
-            h += '<div class="fx-nota mag">Faltam ' + fmtQ(falta) + (partes.length > 1 ? ' (' + escHtml(partes.join(' + ')) + ')' : '') +
-                 (x.aRecuperarEm ? ' → passam para ' + escHtml(x.aRecuperarEm) : (x.semanaFechada ? ' → ficaram por recuperar no fecho da semana (não passam para a semana seguinte)' : ' → por recuperar (sem nova linha deste KA nesta semana)')) + '.</div>';
+            h += '<div class="fx-nota mag">Faltam ' + fmtQ(falta) + ' deste turno' +
+                 (x.aRecuperarEm ? ' → passam para ' + escHtml(x.aRecuperarEm) : (x.semanaFechada ? ' → ficaram por recuperar no fecho da semana (não passam para a semana seguinte)' : ' → por recuperar (sem nova linha deste KA nesta semana)')) + '.' +
+                 (partes.length ? ' O herdado que ainda falta (' + escHtml(partes.join(', ')) + ') continua nessa linha.' : '') + '</div>';
         }
         if (x.fechadoPor && x.porRecuperar <= 0) h += '<div class="fx-nota">Dado como feito em ' + escHtml(x.fechadoPor) + ' (≥ 85%).</div>';
         if (x.terminou && x.perdoado > 0 && x.estado === 'Produzido' && !x.fechadoPor) h += '<div class="fx-nota">Cumpriu ≥ 85%: os ' + fmtQ(x.perdoado) + ' que faltam não transitam.</div>';
