@@ -1051,6 +1051,7 @@ $(document).ready(function () {
             return ORDEM_TURNO[A[1]] - ORDEM_TURNO[B[1]];
         });
 
+        var semanaAtual = semanaDe(turnoReal(agora).dia);
         var dividas = [];   // { evt, falta, semana } por ordem de antiguidade
         var recAgora = null; // produção do turno atual (sem plano) a recuperar faltas
         var credito = 0;    // adiantado (produzido a mais) para as linhas seguintes da mesma semana
@@ -1059,9 +1060,18 @@ $(document).ready(function () {
         ordem.forEach(function (t) {
             var p = t.split('|'), dia = p[0], turno = p[1];
             var semana = semanaDe(dia);
-            if (semana !== semanaCredito) { credito = 0; semanaCredito = semana; }   // o adiantado não passa de semana
+            if (semana !== semanaCredito) {
+                // Nada passa de semana: nem o adiantado nem o que ficou por recuperar. As faltas da
+                // semana anterior ficam registadas nas suas linhas (Parcial, «por recuperar») e o
+                // plano da semana nova já é feito com base nelas.
+                credito = 0; semanaCredito = semana;
+                // (só quando a semana nova já começou; uma semana futura não apaga as faltas de hoje)
+                if (semana <= semanaAtual) {
+                    dividas.forEach(function (d) { d.evt.extrato.semanaFechada = true; });
+                    dividas.length = 0;
+                }
+            }
             var daSemana = function (d) { return d.semana === semana; };
-            var deOutraSemana = function (d) { return d.semana !== semana; };
             var j = janelaTurno(dia, turno);
             var terminou = !agora.isBefore(j.fim);
             var decorre = !terminou && !agora.isBefore(j.ini);
@@ -1085,7 +1095,7 @@ $(document).ready(function () {
                     // Turno atual a recuperar: lembra o que estava em falta antes desta produção
                     recAgora = { antes: somaDividas(dividas), feito: P, origens: dividas.map(function (d) { return { evt: d.evt, falta: d.falta }; }) };
                 }
-                if (P > 0) credito += pagarDividas(dividas, P, rotulo);
+                if (P > 0) credito += pagarDividas(dividas, P, rotulo, daSemana);
                 saldoTurnoSemPlano[g.chave + '|' + t] = credito - somaDividas(dividas, daSemana);
                 return;
             }
@@ -1124,8 +1134,7 @@ $(document).ready(function () {
                         x.estado = 'Parcial';
                         if (faltaPropria > 0) { x.porRecuperar = faltaPropria; x.faltaOriginal = faltaPropria; dividas.push({ evt: e, falta: faltaPropria, semana: semana }); }
                     }
-                    // 3.º o que sobra recupera faltas de semanas anteriores; o resto fica adiantado
-                    sobra = pagarDividas(dividas, sobra, rotulo, deOutraSemana);
+                    // 3.º o que sobra fica adiantado (só para esta semana)
                     x.sobra = sobra;
                     credito = sobra;
                     // Saldo do KA na semana depois deste turno (negativo = atrás do plano)
@@ -1147,8 +1156,12 @@ $(document).ready(function () {
 
         // Saldo sem nenhuma linha seguinte: cartão «por recuperar» no turno atual
         // (se o turno atual está a recuperar, o cartão fica até o turno acabar, mesmo já sem falta)
+        var atual = turnoReal(agora);
+        // Só na semana atual: faltas de semanas anteriores não passam para a semana nova
+        for (var di = dividas.length - 1; di >= 0; di--) {
+            if (dividas[di].semana !== semanaAtual) { dividas[di].evt.extrato.semanaFechada = true; dividas.splice(di, 1); }
+        }
         if (dividas.length || recAgora) {
-            var atual = turnoReal(agora);
             var origens = recAgora ? recAgora.origens : dividas.map(function (d) { return { evt: d.evt, falta: d.falta }; });
             var falta = somaDividas(dividas);
             porRecuperar.push({
@@ -1873,7 +1886,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-12g (legenda do Status dinâmica)');
+        console.info('Cronograma PPMS · versão 2026-12-12h (nada passa de semana)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2832,7 +2845,7 @@ $(document).ready(function () {
         var tRec = x.recuperadoEm.map(function (r) { return r.rotulo + ': ' + fmtQ(r.qtd); }).join('\n');
         if (x.terminou) {
             if (x.porRecuperar > 0) {
-                var tFalta = (x.aRecuperarEm ? 'Passa para ' + x.aRecuperarEm : 'Sem nova linha deste KA nesta semana: por recuperar') +
+                var tFalta = (x.aRecuperarEm ? 'Passa para ' + x.aRecuperarEm : 'Sem nova linha deste KA nesta semana: por recuperar (não passa para a semana seguinte)') +
                              (faltaQ > x.porRecuperar ? '\n' + fmtQ(x.porRecuperar) + ' deste turno + ' + fmtQ(faltaQ - x.porRecuperar) + ' herdados ainda em falta' : '');
                 dir = '<span class="mag" title="' + escHtml(tFalta) + '">−' + fmtQ(faltaQ) + (x.aRecuperarEm ? ' → ' + escHtml(rotuloCurto(x.aRecuperarEm)) : ' por recuperar') + '</span>';
             }
@@ -2916,7 +2929,7 @@ $(document).ready(function () {
                 if (f > 0) partes.push(fmtQ(f) + ' de ' + o.rotulo);
             });
             h += '<div class="fx-nota mag">Faltam ' + fmtQ(falta) + (partes.length > 1 ? ' (' + escHtml(partes.join(' + ')) + ')' : '') +
-                 (x.aRecuperarEm ? ' → passam para ' + escHtml(x.aRecuperarEm) : ' → por recuperar (sem nova linha deste KA nesta semana)') + '.</div>';
+                 (x.aRecuperarEm ? ' → passam para ' + escHtml(x.aRecuperarEm) : (x.semanaFechada ? ' → ficaram por recuperar no fecho da semana (não passam para a semana seguinte)' : ' → por recuperar (sem nova linha deste KA nesta semana)')) + '.</div>';
         }
         if (x.fechadoPor && x.porRecuperar <= 0) h += '<div class="fx-nota">Dado como feito em ' + escHtml(x.fechadoPor) + ' (≥ 85%).</div>';
         if (x.terminou && x.perdoado > 0 && x.estado === 'Produzido' && !x.fechadoPor) h += '<div class="fx-nota">Cumpriu ≥ 85%: os ' + fmtQ(x.perdoado) + ' que faltam não transitam.</div>';
@@ -3001,7 +3014,7 @@ $(document).ready(function () {
                  '<td class="n" style="color:' + (faltaDe(o) > 0 ? '#8e0e62">−' + fmtQ(faltaDe(o)) : '#176e17">✔') + '</td></tr>';
         });
         h += '<tr class="tot"><td colspan="2">Total por recuperar</td><td class="n" style="color:' + (pr.falta > 0 ? '#8e0e62">−' + fmtQ(pr.falta) : '#176e17">✔') + '</td></tr></table>';
-        h += '<div class="fx-nota">Não há nova linha deste KA nesta semana: estas peças ficam por recuperar até serem produzidas (em qualquer turno) ou encerradas pelo planeador.</div>';
+        h += '<div class="fx-nota">Não há nova linha deste KA nesta semana: estas peças ficam por recuperar até serem produzidas nesta semana (em qualquer turno) ou encerradas pelo planeador. Não passam para a semana seguinte.</div>';
         var evtRef = pr.origens[pr.origens.length - 1].evt;
         h += semanaKAHtml(evtRef, { aberto: true, sempre: true, destacar: pr.origens.map(function (o) { return o.evt; }) });
         return h;
