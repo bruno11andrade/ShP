@@ -272,6 +272,11 @@
     .pp-seg .sh { background: repeating-linear-gradient(135deg, #b0127a 0 4px, #d24fa4 4px 8px); }
     .pp-seg .sr { background: rgba(0,0,0,.14); }
     .pp-seg .ritmo { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #111; }
+    .pp-q4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin-top: 2px; text-align: center; }
+    .pp-q4 .q4 { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+    .pp-q4 small { font-size: 8.5px; font-weight: 700; color: rgba(0,0,0,.55); white-space: nowrap; overflow: hidden; text-overflow: clip; letter-spacing: -0.1px; }
+    .pp-q4 b { font-size: 11px; font-weight: 800; color: #111; white-space: nowrap; }
+    .pp-q4 .qf b { color: #146c14; } .pp-q4 .qx b { color: #8e0e62; } .pp-q4 .qok b { color: #146c14; }
     .pp-nums { text-align: center; font-size: 11px; font-weight: 700; color: #222; line-height: 1.35; }
     .pp-nums .dir { display: block; font-size: 10.5px; }
     .pp-nums .h { font-weight: 600; color: #555; }
@@ -1252,13 +1257,13 @@ $(document).ready(function () {
         statusTocado = false;
         var vals = validacoesDe(evt);
         var auto = !!evt.extrato || evt.tipoLista === 'Producao', prep = textoValidacao(evt.status).toLowerCase() === 'preparada';
-        rotulosStatus = auto ? { 'Planeado': 'Por preparar', 'Preparada': 'Carga preparada' } : null;
+        rotulosStatus = null;
         if (!auto) $('#edStatus').html(opcoesHtml(OPCOES_STATUS_OHF, evt.status));
         else if (podeMarcarPreparada(evt)) $('#edStatus').html(opcoesHtml(['Planeado', 'Preparada'], prep ? 'Preparada' : 'Planeado'));
         else $('#edStatus').html(opcoesHtml([textoValidacao(evt.status) || 'Planeado'], evt.status));
-        $('#edStatusLabel').text(auto ? 'Carga' : 'Status');
+        $('#edStatusLabel').text('Status');
         $('#ohfAjuda').toggle(!auto).html(auto
-            ? 'O <b>Status</b> e a <b>quantidade</b> são calculados com o Hydra. Aqui só se marca a carga como <b>Preparada</b>, as validações e os comentários.'
+            ? 'O <b>Status</b> e a <b>quantidade</b> são calculados com o Hydra. Aqui só se marca a produção como <b>Preparada</b>, as validações e os comentários.'
             : 'A <b>Qtd Produzida</b> vem do Hydra e fica gravada quando o registo passa a <b>Produzido</b>. Basta mudar o <b>Status</b> em baixo e carregar em <b>Guardar</b>.');
         $('#edFerramenta').html(opcoesHtml(OPCOES_VALIDACAO, evt.dispFerramenta));
         $('#edMP').html(opcoesHtml(OPCOES_VALIDACAO, evt.dispMP));
@@ -1838,7 +1843,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-11b (OPA/OPT com cartões e ficha · em falta explicado)');
+        console.info('Cronograma PPMS · versão 2026-12-11c (cartões com Plan · A fazer · Feito · Falta)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2679,13 +2684,11 @@ $(document).ready(function () {
         var h = '<div class="pp-seg">' + (c.feito ? '<i class="sf" style="width:' + pc(c.feito) + '"></i>' : '') +
                 (falta ? '<i class="' + (c.produzido ? 'sh' : 'sr') + '" style="width:' + pc(falta) + '"></i>' : '') + '</div>';
         var ponto = (c.hydra && !c.produzido) ? '<span class="pp-hydra-dot" title="Quantidade do Hydra · ' + escHtml(textoHydraAte()) + '"></span>' : '';
-        var horas = num(evt.horasPlan) ? ' <span class="h">· ' + num(evt.horasPlan) + ' h</span>' : '';
-        var esq = c.comecou ? (c.produzido && c.feito >= c.plan ? '✔ ' : '') + fmtQ(c.feito) + ' / ' + fmtQ(c.plan) + ponto + horas : fmtQ(c.plan) + ' a fazer' + horas;
+        h += quatroNumerosHtml(fmtQ(c.plan), fmtQ(c.plan), c.comecou ? fmtQ(c.feito) : '—', falta > 0 ? fmtQ(falta) : '✔', ponto, falta > 0 ? 'qx' : 'qok');
         var dir = '';
         if (c.feito > c.plan && c.plan > 0) dir = '<span class="ok">+' + fmtQ(c.feito - c.plan) + ' a mais</span>';
-        else if (c.produzido && falta > 0) dir = '<span class="mag">fechado a ' + Math.round(100 * c.feito / (c.plan || 1)) + '% · −' + fmtQ(falta) + '</span>';
-        else if (c.comecou && falta > 0) dir = '<span>falta ' + fmtQ(falta) + '</span>';
-        return h + '<div class="pp-nums"><span>' + esq + '</span>' + (dir ? '<span class="dir">' + dir + '</span>' : '') + '</div>';
+        else if (c.produzido && falta > 0) dir = '<span class="mag">fechado a ' + Math.round(100 * c.feito / (c.plan || 1)) + '%</span>';
+        return h + (dir ? '<div class="pp-nums"><span class="dir">' + dir + '</span></div>' : '');
     }
 
     // Ficha do popup de uma ordem OPA/OPT
@@ -2727,6 +2730,20 @@ $(document).ready(function () {
         return String(rotulo || '').replace(/ (Noite|Manhã|Tarde)$/, function (m, t) { return ' ' + t.charAt(0); });
     }
 
+    // O que ainda falta dos que a linha tinha a fazer: a sua falta + o herdado ainda não recuperado
+    function emFaltaExtrato(x) {
+        if (!x.terminou) return Math.max(0, x.aFazer - x.produzido);
+        return x.porRecuperar + x.origens.reduce(function (a, o) {
+            return a + Math.min(o.falta, (o.evt && o.evt.extrato) ? o.evt.extrato.porRecuperar : 0);
+        }, 0);
+    }
+
+    // Quatro números do cartão: Planeado · A fazer · Feito · Falta
+    function quatroNumerosHtml(plan, aFazer, feito, falta, extraFeito, classeFalta) {
+        var c = function (l, v, cls) { return '<span class="q4' + (cls ? ' ' + cls : '') + '"><small>' + l + '</small><b>' + v + '</b></span>'; };
+        return '<div class="pp-q4">' + c('Plan.', plan) + c('A fazer', aFazer) + c('Feito', feito + (extraFeito || ''), 'qf') + c('Falta', falta, classeFalta || 'qx') + '</div>';
+    }
+
     // Partes da barra: feito (verde) · herdado por fazer (magenta) · resto por fazer / em falta
     function segmentosExtrato(x) {
         var feito = (x.terminou || x.decorre) ? x.produzido : 0;
@@ -2763,25 +2780,28 @@ $(document).ready(function () {
 
         var ponto = (x.decorre || (x.terminou && !x.confirmado))
             ? '<span class="pp-hydra-dot" title="' + escHtml((x.decorre ? 'Turno a decorrer' : 'Turno terminado, ainda não fechado (Closed) no Hydra') + ' · ' + textoHydraAte()) + '"></span>' : '';
-        var horas = num(evt.horasPlan) ? ' <span class="h">· ' + num(evt.horasPlan) + ' h</span>' : '';
-        var esq, dir = '';
-        if (x.terminou || x.decorre) esq = (x.estado === 'Produzido' && !x.recuperado ? '✔ ' : '') + fmtQ(x.produzido) + ' / ' + fmtQ(x.aFazer) + ponto + horas;
-        else esq = fmtQ(x.aFazer) + ' a fazer' + horas;
+        var comecou = x.terminou || x.decorre, faltaQ = emFaltaExtrato(x);
+        h += quatroNumerosHtml(fmtQ(x.planeado), fmtQ(x.aFazer), comecou ? fmtQ(x.produzido) : '—', faltaQ > 0 ? fmtQ(faltaQ) : '✔', ponto, faltaQ > 0 ? 'qx' : 'qok');
+        var dir = '';
 
         var tRec = x.recuperadoEm.map(function (r) { return r.rotulo + ': ' + fmtQ(r.qtd); }).join('\n');
         if (x.terminou) {
-            if (x.porRecuperar > 0) dir = '<span class="mag" title="' + escHtml(x.aRecuperarEm ? 'Passa para ' + x.aRecuperarEm : 'Sem nova linha deste KA nesta semana: por recuperar') + '">−' + fmtQ(x.porRecuperar) + (x.aRecuperarEm ? ' → ' + escHtml(rotuloCurto(x.aRecuperarEm)) : ' por recuperar') + '</span>';
+            if (x.porRecuperar > 0) {
+                var tFalta = (x.aRecuperarEm ? 'Passa para ' + x.aRecuperarEm : 'Sem nova linha deste KA nesta semana: por recuperar') +
+                             (faltaQ > x.porRecuperar ? '\n' + fmtQ(x.porRecuperar) + ' deste turno + ' + fmtQ(faltaQ - x.porRecuperar) + ' herdados ainda em falta' : '');
+                dir = '<span class="mag" title="' + escHtml(tFalta) + '">−' + fmtQ(faltaQ) + (x.aRecuperarEm ? ' → ' + escHtml(rotuloCurto(x.aRecuperarEm)) : ' por recuperar') + '</span>';
+            }
             else if (x.sobra > 0) dir = '<span class="ok" title="Produzido a mais: abate nas linhas seguintes deste KA na semana">+' + fmtQ(x.sobra) + ' adiantado</span>';
             else if (x.recuperado > 0) dir = '<span class="ok" title="' + escHtml(tRec) + '">✔ ' + fmtQ(x.recuperado) + ' recuperado</span>';
             else if (x.perdoado > 0) dir = '<span title="Cumpriu ≥ 85%: a diferença não transita">fechado a ' + Math.round(100 * x.cumprimento) + '%</span>';
         } else if (x.herdado > 0) {
-            dir = '<span class="mag" title="' + escHtml('Herdado de:\n' + x.origens.map(function (o) { return o.rotulo + ': ' + fmtQ(o.falta); }).join('\n')) + '">' + fmtQ(x.planeado) + ' + ' + fmtQ(x.herdado) + ' herdado</span>';
+            dir = '<span class="mag" title="' + escHtml('Herdado de:\n' + x.origens.map(function (o) { return o.rotulo + ': ' + fmtQ(o.falta); }).join('\n')) + '">inclui +' + fmtQ(x.herdado) + ' herdado</span>';
         } else if (x.adiantado > 0) {
-            dir = '<span class="ok" title="Produzido a mais nas linhas anteriores deste KA">' + fmtQ(x.planeado) + ' − ' + fmtQ(x.adiantado) + ' adiantado</span>';
+            dir = '<span class="ok" title="Produzido a mais nas linhas anteriores deste KA">−' + fmtQ(x.adiantado) + ' já adiantado</span>';
         }
         // 2.ª etiqueta quando há as duas coisas (falta que transita e já recuperado)
         if (x.terminou && x.porRecuperar > 0 && x.recuperado > 0) dir += '<span class="ok" style="display:block" title="' + escHtml(tRec) + '">' + fmtQ(x.recuperado) + ' recuperado</span>';
-        h += '<div class="pp-nums"><span>' + esq + '</span>' + (dir ? '<span class="dir">' + dir + '</span>' : '') + '</div>';
+        if (dir) h += '<div class="pp-nums"><span class="dir">' + dir + '</span></div>';
         return h;
     }
 
@@ -2820,8 +2840,7 @@ $(document).ready(function () {
         var comecou = x.terminou || x.decorre;
         var feitoSub = !comecou ? 'turno por começar' : (x.decorre ? 'Hydra · ' + (hydraAte ? hydraAte.format('HH:mm') : '') : (x.semProducao ? 'Hydra · sem produção' : (x.confirmado ? 'Hydra · turno fechado' : 'Hydra · a confirmar')));
         // O que ainda falta dos que esta linha tinha a fazer: a sua falta + o herdado que ainda não foi recuperado
-        var herdEmFalta = x.terminou ? x.origens.reduce(function (a, o) { return a + Math.min(o.falta, (o.evt && o.evt.extrato) ? o.evt.extrato.porRecuperar : 0); }, 0) : 0;
-        var emFaltaTotal = x.porRecuperar + herdEmFalta;
+        var emFaltaTotal = x.terminou ? emFaltaExtrato(x) : 0;
         var falta;
         if (x.terminou) {
             if (emFaltaTotal > 0) falta = '<div class="fx-tile falta"><div class="n">' + fmtQ(emFaltaTotal) + '</div><div class="l">Ainda em falta</div></div>';
