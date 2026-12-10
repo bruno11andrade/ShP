@@ -423,7 +423,7 @@
                 <div class="legend-panel">
                     <div class="legend-header"><i class="fa fa-tags"></i> Legendas</div>
 
-                    <!-- STATUS: sempre visível, igual em todas as áreas -->
+                    <!-- STATUS: só os estados que existem na seleção (Unidade / Área / CC) e na semana mostrada -->
                     <!-- PRIORIDADE: primeira legenda, sempre visível em qualquer área -->
                     <div id="legendaPrioridade">
                         <div class="legend-sec">PRIORIDADE:</div>
@@ -432,14 +432,15 @@
 
                     <div id="legendaStatus">
                         <div class="legend-sec sep">STATUS:</div>
-                        <div class="legend-card st-planeado"><span class="pp-status"><i></i>Planeado</span></div>
-                        <div class="legend-card st-preparada"><span class="pp-status"><i></i>Preparada</span></div>
-                        <div class="legend-card st-emcurso"><span class="pp-status"><i></i>Em curso</span></div>
-                        <div class="legend-card st-produzido"><span class="pp-status"><i></i>Produzido</span></div>
-                        <div class="legend-card st-parcial" title="Turno fechado abaixo de 85% do que havia a fazer: o que falta passa para a linha seguinte do mesmo KA"><span class="pp-status"><i></i>Parcial (falta transita)</span></div>
-                        <div class="legend-card st-porrecuperar" title="Falta de turnos anteriores sem nova linha planeada desse KA"><span class="pp-status"><i></i>Por recuperar</span></div>
-                        <div class="legend-card st-porrecuperar em-curso" title="Falta de turnos anteriores a ser produzida neste turno"><span class="pp-status"><i></i>A recuperar</span></div>
-                        <div class="legend-card st-interrompido"><span class="pp-status"><i></i>Interrompido</span></div>
+                        <div class="legend-vazio" style="display:none;font-size:11px;color:#888;font-style:italic;">Sem registos nesta seleção.</div>
+                        <div data-estado="planeado" class="legend-card st-planeado"><span class="pp-status"><i></i>Planeado</span></div>
+                        <div data-estado="preparada" class="legend-card st-preparada"><span class="pp-status"><i></i>Preparada</span></div>
+                        <div data-estado="emcurso" class="legend-card st-emcurso"><span class="pp-status"><i></i>Em curso</span></div>
+                        <div data-estado="produzido" class="legend-card st-produzido"><span class="pp-status"><i></i>Produzido</span></div>
+                        <div data-estado="parcial" class="legend-card st-parcial" title="Turno fechado abaixo de 85% do que havia a fazer: o que falta passa para a linha seguinte do mesmo KA"><span class="pp-status"><i></i>Parcial (falta transita)</span></div>
+                        <div data-estado="porrecuperar" class="legend-card st-porrecuperar" title="Falta de turnos anteriores sem nova linha planeada desse KA"><span class="pp-status"><i></i>Por recuperar</span></div>
+                        <div data-estado="arecuperar" class="legend-card st-porrecuperar em-curso" title="Falta de turnos anteriores a ser produzida neste turno"><span class="pp-status"><i></i>A recuperar</span></div>
+                        <div data-estado="interrompido" class="legend-card st-interrompido"><span class="pp-status"><i></i>Interrompido</span></div>
                     </div>
 
                     <!-- Só nas áreas OPA / OPT -->
@@ -452,9 +453,7 @@
                             <span><i class="pp-bola ok"></i>OK</span>
                             <span><i class="pp-bola nok"></i>NOK</span>
                             <span><i class="pp-bola pend"></i>Pendente</span>
-                            <span><i class="pp-bola na"></i>Por definir</span>
                         </div>
-                        <div class="legend-prio" style="margin-top:6px;display:block">Uma bola por validação, pela ordem <b>Ferramenta · Matéria-Prima · Abastecimento</b> (o nome aparece ao passar o rato).</div>
                     </div>
 
                 </div>
@@ -1874,7 +1873,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-12f (por recuperar com A fazer / Falta)');
+        console.info('Cronograma PPMS · versão 2026-12-12g (legenda do Status dinâmica)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -3288,7 +3287,39 @@ $(document).ready(function () {
         return cols;
     }
 
+    // Legenda do Status dinâmica: só os estados presentes na seleção (Unidade / Área / CC),
+    // na semana mostrada
+    function atualizarLegendaStatus() {
+        var ini = dataReferencia.clone().startOf('isoWeek').format('YYYY-MM-DD');
+        var fim = dataReferencia.clone().startOf('isoWeek').add(6, 'days').format('YYYY-MM-DD');
+        var presentes = {};
+        allEvents.forEach(function (e) {
+            if (!registoNaSelecao(e)) return;
+            var d = e.diaTurno || e.start;
+            if (d < ini || d > fim) return;
+            var est = e.extrato ? e.extrato.estado : (textoValidacao(e.status) || 'Planeado');
+            var k = String(est).toLowerCase().replace(/\s+/g, '');
+            if (k === 'interrompida') k = 'interrompido';
+            presentes[k] = true;
+        });
+        var areasOk = currentArea ? [String(currentArea)] : (currentUnidade ? areasDaUnidade() : null);
+        porRecuperar.forEach(function (pr) {
+            if (pr.dia < ini || pr.dia > fim) return;
+            if (areasOk && areasOk.indexOf(String(pr.area)) === -1) return;
+            if (currentCC && String(pr.cc) !== String(currentCC)) return;
+            presentes[pr.emCurso ? 'arecuperar' : 'porrecuperar'] = true;
+        });
+        var algum = false;
+        $('#legendaStatus [data-estado]').each(function () {
+            var on = !!presentes[$(this).attr('data-estado')];
+            $(this).toggle(on);
+            if (on) algum = true;
+        });
+        $('#legendaStatus .legend-vazio').toggle(!algum);
+    }
+
     function renderGraficoKA() {
+        try { atualizarLegendaStatus(); } catch (errLeg) { console.warn('Legenda do Status:', errLeg); }
         var $box = $('#graficoKA');
         var D = dadosGraficoKA();
         if (kaGrafico !== 'Todos' && !D.lista.some(function (o) { return o.ka === kaGrafico; })) kaGrafico = 'Todos';
