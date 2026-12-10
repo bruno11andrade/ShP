@@ -113,6 +113,25 @@
     .pp-card.st-produzido,    .legend-card.st-produzido    { background-color: #8fdc6e !important; }
     .pp-card.st-interrompido, .legend-card.st-interrompido { background-color: #ff8080 !important; }
     .pp-card.st-ensaio,       .legend-card.st-ensaio       { background-color: #a9c7f7 !important; }
+    /* Extrato por CC + KA (ideia F) */
+    .st-parcial      { border-left-color: #d90000 !important; }
+    .st-parcial .pp-status { color: #b00000; }  .st-parcial .pp-status i { background-color: #d90000; }
+    .pp-card.st-parcial,      .legend-card.st-parcial      { background-color: #ffb3b3 !important; }
+    .pp-card.st-porrecuperar, .legend-card.st-porrecuperar { background-color: #fff !important; border: 2px dashed #d90000 !important; border-left: 5px solid #d90000 !important; }
+    .pp-conta { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; font-size: 11px; margin-top: 3px; color: #222; }
+    .pp-conta .her { color: #b00000; font-weight: 700; }
+    .pp-conta .adi { color: #176e17; font-weight: 700; }
+    .pp-conta .tot { font-weight: 800; border-top: 1px solid rgba(0,0,0,.25); padding-top: 1px; }
+    .pp-badges { margin-top: 3px; display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; }
+    .pp-badge { font-size: 10px; font-weight: 800; border-radius: 9px; padding: 1px 7px; color: #fff; white-space: nowrap; }
+    .pp-badge.mal { background: #d90000; } .pp-badge.bem { background: #1f9e1f; } .pp-badge.info { background: #6c757d; }
+    .pp-barra { height: 6px; border-radius: 3px; background: rgba(0,0,0,.15); overflow: hidden; margin-top: 3px; }
+    .pp-barra i { display: block; height: 100%; background: #1f9e1f; }
+    .pp-porrec { font-size: 11px; font-weight: 700; color: #b00000; text-align: center; margin-top: 2px; }
+    .ext-tab { width: 100%; font-size: 12.5px; margin-top: 4px; }
+    .ext-tab td { padding: 2px 4px; } .ext-tab td:last-child { text-align: right; font-weight: 700; }
+    .ext-tab tr.tot td { border-top: 1px solid #ccc; font-weight: 800; }
+    .ext-nota { font-size: 11.5px; color: #666; margin-top: 4px; }
     .pp-card { border-top-color: rgba(0,0,0,0.10) !important; border-right-color: rgba(0,0,0,0.10) !important; border-bottom-color: rgba(0,0,0,0.10) !important; }
     /* Rótulos (status / ensaio) em branco por cima do fundo colorido */
     .pp-card .pp-status, .legend-card .pp-status,
@@ -363,6 +382,8 @@
                         <div class="legend-card st-preparada"><span class="pp-status"><i></i>Preparada</span></div>
                         <div class="legend-card st-emcurso"><span class="pp-status"><i></i>Em curso</span></div>
                         <div class="legend-card st-produzido"><span class="pp-status"><i></i>Produzido</span></div>
+                        <div class="legend-card st-parcial" title="Turno fechado abaixo de 85% do que havia a fazer: o que falta passa para a linha seguinte do mesmo KA"><span class="pp-status"><i></i>Parcial (falta transita)</span></div>
+                        <div class="legend-card st-porrecuperar" title="Falta de turnos anteriores sem nova linha planeada desse KA"><span class="pp-status"><i></i>Por recuperar</span></div>
                         <div class="legend-card st-interrompido"><span class="pp-status"><i></i>Interrompido</span></div>
                     </div>
 
@@ -475,6 +496,7 @@
                                 <div class="col-7 modal-metadata-label">Falta Produzir:</div>
                                 <div class="col-5 modal-metadata-value" id="lblFaltaOHF">-</div>
 
+                                <div class="col-12" id="extratoOHF" style="display:none;padding:0 15px;"></div>
                                 <div class="col-12 mt-2" style="padding:0 15px;"><div class="modal-section-title" id="lblSeqTitle" style="display:none;">Sequência</div></div>
                                 <div class="col-7 modal-metadata-label seq-ohf" style="display:none;" title="Soma da Qtd Planeada dos turnos seguidos com o mesmo KA">Qtd Total:</div>
                                 <div class="col-5 modal-metadata-value seq-ohf" id="lblQtdTotalOHF" style="display:none;">-</div>
@@ -691,7 +713,7 @@ $(document).ready(function () {
     // e a quantidade do Hydra. A página lê também a lista Hydra SQL diretamente, para ter a
     // quantidade do turno a cada 15 minutos (a lista OHF só é atualizada de hora a hora).
     var listGuidHydra = "6A0C988B-557F-4812-A21D-A486C6B3770A";
-    var urlHydra = site + "/_api/web/lists(guid'" + listGuidHydra + "')/items?$select=Title,Workplace,TShift,DataUntil,Total_x0020_good_x0020_quantity,Modified&$top=5000";
+    var urlHydra = site + "/_api/web/lists(guid'" + listGuidHydra + "')/items?$select=Title,Workplace,TShift,DataUntil,Total_x0020_good_x0020_quantity,Status,Modified&$top=5000";
     function urlTurnosHydra(guid) {
         return site + "/_api/web/lists(guid'" + guid + "')/items?$select=ID,Data,Hydra_x0020_desde,Qtd_x0020_Hydra,Qtd_x0020_Hydra_x0020_turno,Qtd_x0020_Hydra_x0020_fechados,Coment_x00e1_rios";
     }
@@ -717,7 +739,12 @@ $(document).ready(function () {
         var d = $.Deferred();
         lerTodasAsPaginas(urlHydra)
             .done(function (r) { hydraDisponivel = true; d.resolve(r); })
-            .fail(function (xhr) { console.warn('Lista Hydra SQL indisponível:', xhr && xhr.status); hydraDisponivel = false; d.resolve([]); });
+            .fail(function () {
+                // Sem a coluna Status: lê sem ela (os turnos ficam todos «a confirmar»)
+                lerTodasAsPaginas(urlHydra.replace(',Status,', ','))
+                    .done(function (r) { hydraDisponivel = true; d.resolve(r); })
+                    .fail(function (xhr) { console.warn('Lista Hydra SQL indisponível:', xhr && xhr.status); hydraDisponivel = false; d.resolve([]); });
+            });
         return d.promise();
     }
 
@@ -834,6 +861,8 @@ $(document).ready(function () {
 
     function indexarHydra(itens) {
         indiceHydra = {};
+        hydraFechado = {};
+        hydraTurnosCCKA = {};
         hydraAte = null;
         (itens || []).forEach(function (h) {
             var turno = turnoHydra(h.TShift);
@@ -842,6 +871,12 @@ $(document).ready(function () {
             var k = chaveHydra(h.Workplace, h.Title, dia, turno);
             var q = parseFloat(h.Total_x0020_good_x0020_quantity);
             indiceHydra[k] = (indiceHydra[k] || 0) + (isNaN(q) ? 0 : q);
+            // Turno fechado no Hydra: só então a quantidade é a final (100% fiável)
+            if (/closed/i.test(String(h.Status || ''))) hydraFechado[k] = true;
+            if (turno !== 'Total') {
+                var kc = chaveCCKA(h.Workplace, h.Title);
+                (hydraTurnosCCKA[kc] = hydraTurnosCCKA[kc] || {})[dia + '|' + turno] = true;
+            }
             if (h.Modified) {
                 var m = moment(h.Modified);
                 if (!hydraAte || m.isAfter(hydraAte)) hydraAte = m;
@@ -857,6 +892,163 @@ $(document).ready(function () {
     function textoHydraAte() {
         if (!hydraDisponivel) return 'Hydra indisponível';
         return hydraAte ? 'Hydra até ' + hydraAte.format('HH:mm') : 'Hydra sem dados';
+    }
+
+    // ================= Extrato por CC + KA (ideia F) =================
+    // Fase 1: calcula e mostra; NÃO grava nada nas listas.
+    // Para cada CC + KA, as linhas planeadas (listas por turnos) e as peças de cada turno no Hydra
+    // são postas por ordem (dia; Noite → Manhã → Tarde). As peças pagam primeiro o que ficou por
+    // fazer das linhas anteriores (herdado), depois o planeado da linha; o que sobra é adiantado.
+    //  · Turno terminado com produzido ≥ 85% de (planeado + herdado): Produzido, a diferença não transita.
+    //  · Turno terminado abaixo de 85%: Parcial, o que falta transita para a linha seguinte do CC + KA
+    //    (ou fica «por recuperar» até ser feito).
+    //  · Produção num turno sem linha planeada abate o que está por recuperar (o mais antigo primeiro).
+    //  · Turnos que ainda não terminaram: assume-se que fazem o que têm a fazer (para prever o herdado).
+    // Só o turno «Closed» no Hydra é definitivo; antes disso o valor fica «a confirmar».
+    var EXTRATO_INICIO = '2026-12-07';
+    var EXTRATO_CUMPRIDO = 0.85;
+    var EXTRATO_DIAS_HYDRA = 8;          // dias que o Hydra SQL guarda
+    var ORDEM_TURNO = { Noite: 0, Manha: 1, Tarde: 2 };
+    var NOME_TURNO = { Noite: 'Noite', Manha: 'Manhã', Tarde: 'Tarde' };
+    var hydraFechado = {};               // chave Hydra -> true (turno Closed)
+    var hydraTurnosCCKA = {};            // 'CC|KA' -> { 'dia|turno': true }
+    var porRecuperar = [];               // saldos sem linha seguinte (cartões «por recuperar»)
+
+    function chaveCCKA(cc, ka) {
+        return String(cc || '').trim().toUpperCase() + '|' + String(ka || '').trim().toUpperCase();
+    }
+
+    // Início e fim de um turno (a Noite do dia D começa às 23:00 de D-1)
+    function janelaTurno(dia, turno) {
+        var d = moment(dia, 'YYYY-MM-DD');
+        if (turno === 'Noite') return { ini: d.clone().subtract(1, 'day').hours(23).minutes(0), fim: d.clone().hours(6).minutes(0) };
+        if (turno === 'Manha') return { ini: d.clone().hours(6).minutes(0), fim: d.clone().hours(14).minutes(30) };
+        return { ini: d.clone().hours(14).minutes(30), fim: d.clone().hours(23).minutes(0) };
+    }
+
+    function rotuloTurno(dia, turno) {
+        return moment(dia, 'YYYY-MM-DD').locale('pt').format('ddd DD/MM') + ' ' + NOME_TURNO[turno];
+    }
+
+    function linhaNoExtrato(e) {
+        return e.tipoLista === 'OHF' && ORDEM_TURNO.hasOwnProperty(e.turno) && e.start >= EXTRATO_INICIO;
+    }
+
+    function calcularExtrato() {
+        porRecuperar = [];
+        allEvents.forEach(function (e) { e.extrato = null; });
+        if (!hydraDisponivel) return;    // sem Hydra não se faz contas (seria tudo zero)
+        var grupos = {};
+        allEvents.forEach(function (e) {
+            if (!linhaNoExtrato(e)) return;
+            var k = chaveCCKA(e.cc, e.title);
+            (grupos[k] = grupos[k] || { chave: k, cc: e.cc, ka: e.title, linhas: [] }).linhas.push(e);
+        });
+        var agora = moment();
+        Object.keys(grupos).forEach(function (k) { extratoCCKA(grupos[k], agora); });
+    }
+
+    // Paga o que está por recuperar (o mais antigo primeiro); devolve o que sobra
+    function pagarDividas(dividas, disponivel, rotulo) {
+        while (disponivel > 0 && dividas.length) {
+            var d = dividas[0], x = Math.min(d.falta, disponivel);
+            d.falta -= x; disponivel -= x;
+            d.evt.extrato.porRecuperar = d.falta;
+            d.evt.extrato.recuperado += x;
+            d.evt.extrato.recuperadoEm.push({ rotulo: rotulo, qtd: x });
+            if (d.falta <= 0) dividas.shift();
+        }
+        return disponivel;
+    }
+
+    function somaDividas(dividas) {
+        return dividas.reduce(function (a, d) { return a + d.falta; }, 0);
+    }
+
+    function extratoCCKA(g, agora) {
+        var turnos = {};
+        g.linhas.forEach(function (e) { var t = e.start + '|' + e.turno; (turnos[t] = turnos[t] || []).push(e); });
+        var hs = hydraTurnosCCKA[g.chave] || {};
+        Object.keys(hs).forEach(function (t) { if (t.split('|')[0] >= EXTRATO_INICIO && !turnos[t]) turnos[t] = []; });
+        var ordem = Object.keys(turnos).sort(function (a, b) {
+            var A = a.split('|'), B = b.split('|');
+            if (A[0] !== B[0]) return A[0] < B[0] ? -1 : 1;
+            return ORDEM_TURNO[A[1]] - ORDEM_TURNO[B[1]];
+        });
+
+        var dividas = [];   // { evt, falta } por ordem de antiguidade
+        var credito = 0;    // adiantado (produzido a mais) disponível para as linhas seguintes
+
+        ordem.forEach(function (t) {
+            var p = t.split('|'), dia = p[0], turno = p[1];
+            var j = janelaTurno(dia, turno);
+            var terminou = !agora.isBefore(j.fim);
+            var decorre = !terminou && !agora.isBefore(j.ini);
+            var q = qtdHydraDe(g.cc, g.ka, dia, turno);
+            var confirmado = !!hydraFechado[chaveHydra(g.cc, g.ka, dia, turno)];
+            var linhas = turnos[t].slice().sort(function (a, b) { return (a.prioridade - b.prioridade) || (a.id - b.id); });
+            var fonte = 'hydra';
+            // Turno que já saiu do Hydra SQL: usa a Qtd Produzida gravada na lista
+            if (q === null && terminou && linhas.length && agora.diff(j.fim, 'days') >= EXTRATO_DIAS_HYDRA) {
+                q = linhas.reduce(function (a, e) { var v = parseFloat(e.qtdProduzida); return a + (isNaN(v) ? 0 : v); }, 0);
+                confirmado = true; fonte = 'lista';
+            }
+            var P = (terminou || decorre) ? (q || 0) : 0;
+            var rotulo = rotuloTurno(dia, turno);
+
+            if (!linhas.length) {             // produção num turno sem linha planeada
+                if (P > 0) credito += pagarDividas(dividas, P, rotulo);
+                return;
+            }
+
+            linhas.forEach(function (e, idx) {
+                var plan = parseFloat(e.qtdPlan); if (isNaN(plan)) plan = 0;
+                var herdado = somaDividas(dividas), adiantado = credito;
+                var aFazer = Math.max(0, plan + herdado - adiantado);
+                var prod = idx === linhas.length - 1 ? P : Math.min(P, aFazer);
+                P -= prod;
+                var x = e.extrato = {
+                    planeado: plan, herdado: herdado, adiantado: adiantado, aFazer: aFazer, produzido: prod,
+                    origens: dividas.map(function (d) { return { rotulo: d.evt.extrato.rotulo, falta: d.falta }; }),
+                    terminou: terminou, decorre: decorre, confirmado: confirmado, fonte: fonte, rotulo: rotulo,
+                    recuperado: 0, recuperadoEm: [], porRecuperar: 0, sobra: 0, perdoado: 0, cumprimento: null, aRecuperarEm: ''
+                };
+                if (terminou) {
+                    var base = plan + herdado;
+                    x.cumprimento = base > 0 ? (adiantado + prod) / base : null;
+                    var disp = pagarDividas(dividas, credito + prod, rotulo);
+                    credito = 0;
+                    var faltaPropria = Math.max(0, plan - disp);
+                    x.sobra = Math.max(0, disp - plan);
+                    if (base === 0 || x.cumprimento >= EXTRATO_CUMPRIDO) {
+                        x.estado = 'Produzido';
+                        x.perdoado = faltaPropria + somaDividas(dividas);   // diferença que não transita
+                        dividas.forEach(function (d) { d.evt.extrato.porRecuperar = 0; d.evt.extrato.fechadoPor = rotulo; });
+                        dividas.length = 0;
+                    } else {
+                        x.estado = 'Parcial';
+                        if (faltaPropria > 0) { x.porRecuperar = faltaPropria; dividas.push({ evt: e, falta: faltaPropria }); }
+                    }
+                    credito = x.sobra;
+                } else {
+                    var preparada = textoValidacao(e.status).toLowerCase() === 'preparada';
+                    x.estado = decorre && prod > 0 ? 'Em curso' : (preparada ? 'Preparada' : 'Planeado');
+                    // Previsão: esta linha faz o que tem a fazer; o herdado fica com ela
+                    dividas.forEach(function (d) { d.evt.extrato.aRecuperarEm = rotulo; });
+                    dividas.length = 0;
+                    credito = Math.max(0, adiantado - plan - herdado);
+                }
+            });
+        });
+
+        // Saldo sem nenhuma linha seguinte: cartão «por recuperar» no turno atual
+        if (dividas.length) {
+            var atual = turnoReal(agora);
+            porRecuperar.push({
+                cc: g.cc, ka: g.ka, area: dividas[0].evt.area, dia: atual.dia, turno: atual.turno,
+                falta: somaDividas(dividas), origens: dividas.map(function (d) { return { evt: d.evt, falta: d.falta }; })
+            });
+        }
     }
 
     // Dia e turno reais de uma data/hora (Noite 23:00–06:00 conta para o dia seguinte)
@@ -1023,10 +1215,21 @@ $(document).ready(function () {
         obterHydra().done(function (itens) {
             if (hydraDisponivel) indexarHydra(itens);
             allEvents.forEach(function (e) { if (e.tipoLista === 'OHF') aplicarHydraOHF(e); });
+            try { calcularExtrato(); } catch (errExt) { console.warn('Erro no extrato por CC + KA:', errExt); }
             d.resolve();
         });
         return d.promise();
     }
+
+    // Ecrã sempre aberto (operadores): volta a ler o Hydra de 5 em 5 minutos e redesenha
+    var MINUTOS_ATUALIZAR_HYDRA = 5;
+    setInterval(function () {
+        if (!allEvents.length) return;
+        refrescarHydra().done(function () {
+            if (currentArea && currentCC && modoTurnos()) renderShiftCalendar();
+            agendarGraficoKA();
+        });
+    }, MINUTOS_ATUALIZAR_HYDRA * 60 * 1000);
 
     // Se o registo vai passar a Produzido, lê primeiro o Hydra; senão segue logo
     function antesDeFechar(dados) {
@@ -1110,6 +1313,7 @@ $(document).ready(function () {
     }
 
     function redesenharDepoisDeGravar(evtAbrir) {
+        try { calcularExtrato(); } catch (errExt) { console.warn('Erro no extrato por CC + KA:', errExt); }
         if (currentArea && currentCC && modoTurnos()) renderShiftCalendar();
         agendarGraficoKA();
         if (evtAbrir) abrirModalDetalhes(evtAbrir);
@@ -1532,7 +1736,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-09 (listas OHF + OSP & OSR, colunas detetadas)');
+        console.info('Cronograma PPMS · versão 2026-12-10 (extrato por CC + KA · fase 1)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -1684,6 +1888,9 @@ $(document).ready(function () {
                 }
             });
             });
+
+            // Extrato por CC + KA das listas por turnos (ideia F)
+            try { calcularExtrato(); } catch (errExt) { console.warn('Erro no extrato por CC + KA:', errExt); }
 
             // Quantidades do Hydra das ordens OPA/OPT (depois de todas carregadas)
             allEvents.forEach(function (evt) { if (evt.tipoLista === 'Producao') aplicarHydraProd(evt); });
@@ -2198,6 +2405,7 @@ $(document).ready(function () {
         });
 
         // Agrupar por dia + turno, já ordenado com a continuidade de KA entre turnos
+        try { calcularExtrato(); } catch (errExt) { console.warn('Erro no extrato por CC + KA:', errExt); }
         var mapa = agruparTurnosOrdenados(currentArea, currentCC);
         var temSemTurno = eventos.some(function (evt) { return evt.turno === 'SemTurno'; });
 
@@ -2229,6 +2437,9 @@ $(document).ready(function () {
                 var ds = d.format('YYYY-MM-DD');
                 var lista = mapa[ds + '|' + t.chave] || [];
                 html += '<td class="turno-celula ' + t.classe + (ds === hoje ? ' hoje' : '') + '">';
+                porRecuperar.forEach(function (pr) {
+                    if (pr.dia === ds && pr.turno === t.chave && String(pr.cc) === String(currentCC) && String(pr.area) === String(currentArea)) html += porRecuperarHtml(pr);
+                });
                 lista.forEach(function (evt) {
                     html += '<div class="' + classeCartao(evt) + ' turno-evento" data-tipo="' + evt.tipoLista + '" data-id="' + escHtml(evt.uid || evt.id) + '" title="Ver detalhes">' + cartaoInnerHtml(evt) + '</div>';
                 });
@@ -2339,7 +2550,78 @@ $(document).ready(function () {
     }
 
     function classeCartao(evt) {
-        return 'pp-card ' + (evt.tipoLista === 'Ensaio' ? 'st-ensaio' : classeStatus(evt.status)) + (temPrioridade(evt) ? ' com-prio' : '');
+        var st = evt.tipoLista === 'Ensaio' ? 'st-ensaio' : classeStatus(evt.extrato ? evt.extrato.estado : evt.status);
+        if (evt.extrato && evt.extrato.estado === 'Parcial') st = 'st-parcial';
+        return 'pp-card ' + st + (temPrioridade(evt) ? ' com-prio' : '');
+    }
+
+    function fmtQ(v) { return Math.round(v).toLocaleString('pt-PT'); }
+
+    // Corpo do cartão de uma linha com extrato: conta (planeado / herdado / adiantado / a fazer),
+    // produzido e o que acontece ao saldo
+    function extratoCartaoHtml(evt) {
+        var x = evt.extrato, h = '';
+        var conta = x.herdado > 0 || x.adiantado > 0;
+        if (conta) {
+            var tOrig = x.origens.map(function (o) { return o.rotulo + ': ' + fmtQ(o.falta); }).join('\n');
+            h += '<div class="pp-conta"><span>Planeado</span><span>' + fmtQ(x.planeado) + '</span>';
+            if (x.herdado > 0) h += '<span class="her" title="' + escHtml('Herdado de:\n' + tOrig) + '">Herdado</span><span class="her">+' + fmtQ(x.herdado) + '</span>';
+            if (x.adiantado > 0) h += '<span class="adi" title="Produzido a mais nas linhas anteriores deste KA">Adiantado</span><span class="adi">−' + fmtQ(x.adiantado) + '</span>';
+            h += '<span class="tot">A fazer</span><span class="tot">' + fmtQ(x.aFazer) + '</span></div>';
+        }
+        var ponto = (x.decorre || (x.terminou && !x.confirmado))
+            ? ' <span class="pp-hydra-dot" title="' + escHtml((x.decorre ? 'Turno a decorrer' : 'Turno terminado, ainda não fechado (Closed) no Hydra') + ' · ' + textoHydraAte()) + '"></span>' : '';
+        if (x.terminou || x.decorre) {
+            var alvo = conta ? x.aFazer : x.planeado;
+            h += metricasHtml([{ v: (x.estado === 'Produzido' ? '✔ ' : '') + fmtQ(x.produzido) + ' / ' + fmtQ(alvo), u: 'pçs' + ponto }, { v: num(evt.horasPlan), u: 'h' }]);
+            if (x.decorre && alvo > 0) h += '<div class="pp-barra"><i style="width:' + Math.min(100, Math.round(100 * x.produzido / alvo)) + '%"></i></div>';
+        } else {
+            h += metricasHtml([{ v: conta ? '' : fmtQ(x.planeado), u: conta ? '' : 'pçs' }, { v: num(evt.horasPlan), u: 'h' }]);
+        }
+        var b = [];
+        if (x.terminou) {
+            if (x.sobra > 0) b.push('<span class="pp-badge bem" title="Produzido a mais: abate nas linhas seguintes deste KA">+' + fmtQ(x.sobra) + ' adiantado</span>');
+            if (x.estado === 'Produzido' && x.perdoado > 0) b.push('<span class="pp-badge info" title="Cumpriu ≥ 85%: a diferença não transita">fechado a ' + Math.round(100 * x.cumprimento) + '%</span>');
+            if (x.estado === 'Parcial') {
+                if (x.porRecuperar > 0) b.push('<span class="pp-badge mal" title="' + escHtml(x.aRecuperarEm ? 'Passa para ' + x.aRecuperarEm : 'Sem nova linha deste KA: por recuperar') + '">−' + fmtQ(x.porRecuperar) + (x.aRecuperarEm ? ' → transita' : ' por recuperar') + '</span>');
+                if (x.recuperado > 0) b.push('<span class="pp-badge bem" title="' + escHtml(x.recuperadoEm.map(function (r) { return r.rotulo + ': ' + fmtQ(r.qtd); }).join('\n')) + '">' + fmtQ(x.recuperado) + ' recuperado</span>');
+                if (x.porRecuperar <= 0 && x.fechadoPor) b.push('<span class="pp-badge info">fechado em ' + escHtml(x.fechadoPor) + '</span>');
+            }
+        }
+        if (b.length) h += '<div class="pp-badges">' + b.join('') + '</div>';
+        return h;
+    }
+
+    // Popup: a conta do extrato desta linha
+    function extratoPopupHtml(evt) {
+        var x = evt.extrato;
+        var h = '<div class="modal-section-title mt-2">Extrato do KA neste CC</div><table class="ext-tab">';
+        h += '<tr><td>Planeado</td><td>' + fmtQ(x.planeado) + ' pçs</td></tr>';
+        if (x.herdado > 0) h += '<tr><td style="color:#b00000">Herdado <small>(' + escHtml(x.origens.map(function (o) { return o.rotulo + ' ' + fmtQ(o.falta); }).join(' · ')) + ')</small></td><td style="color:#b00000">+' + fmtQ(x.herdado) + '</td></tr>';
+        if (x.adiantado > 0) h += '<tr><td style="color:#176e17">Adiantado</td><td style="color:#176e17">−' + fmtQ(x.adiantado) + '</td></tr>';
+        h += '<tr class="tot"><td>A fazer</td><td>' + fmtQ(x.aFazer) + ' pçs</td></tr>';
+        if (x.terminou || x.decorre) h += '<tr><td>Produzido no turno (Hydra)</td><td>' + fmtQ(x.produzido) + '</td></tr>';
+        if (x.cumprimento !== null) h += '<tr><td>Cumprimento</td><td>' + Math.round(100 * x.cumprimento) + '%</td></tr>';
+        h += '<tr><td>Estado calculado</td><td>' + escHtml(x.estado) + '</td></tr>';
+        if (x.sobra > 0) h += '<tr><td style="color:#176e17">Adiantado para as linhas seguintes</td><td style="color:#176e17">+' + fmtQ(x.sobra) + '</td></tr>';
+        if (x.estado === 'Parcial') {
+            if (x.porRecuperar > 0) h += '<tr><td style="color:#b00000">' + (x.aRecuperarEm ? 'Transita para ' + escHtml(x.aRecuperarEm) : 'Por recuperar') + '</td><td style="color:#b00000">−' + fmtQ(x.porRecuperar) + '</td></tr>';
+            x.recuperadoEm.forEach(function (r) { h += '<tr><td style="color:#176e17">Recuperado em ' + escHtml(r.rotulo) + '</td><td style="color:#176e17">' + fmtQ(r.qtd) + '</td></tr>'; });
+        }
+        if (x.perdoado > 0) h += '<tr><td>Diferença que não transita (≥ 85%)</td><td>' + fmtQ(x.perdoado) + '</td></tr>';
+        h += '</table><div class="ext-nota">Calculado pela página (fase de teste: ainda não grava na lista). ' +
+             (x.terminou ? (x.confirmado ? 'Turno fechado no Hydra.' : 'Turno terminado; à espera do fecho (Closed) no Hydra.') : (x.decorre ? 'Turno a decorrer.' : 'Turno por começar: o herdado é uma previsão.')) +
+             ' Status na lista: <b>' + escHtml(textoValidacao(evt.status) || '—') + '</b>.</div>';
+        return h;
+    }
+
+    // Cartão «por recuperar»: falta de turnos anteriores sem nova linha planeada desse KA
+    function porRecuperarHtml(pr) {
+        var orig = pr.origens.map(function (o) { return o.evt.extrato.rotulo + ': ' + fmtQ(o.falta); }).join('\n');
+        return '<div class="pp-card st-porrecuperar turno-evento" data-tipo="OHF" data-id="' + escHtml(pr.origens[0].evt.uid || pr.origens[0].evt.id) + '" title="' + escHtml('Por recuperar de:\n' + orig) + '">' +
+               '<div class="pp-top"><div class="pp-ka">' + escHtml(pr.ka) + '</div></div>' +
+               '<div class="pp-porrec">Por recuperar · ' + fmtQ(pr.falta) + ' pçs</div>' +
+               '<div class="pp-conta"><span>de ' + escHtml(pr.origens[0].evt.extrato.rotulo) + (pr.origens.length > 1 ? ' (+' + (pr.origens.length - 1) + ')' : '') + '</span><span></span></div></div>';
     }
 
     // Conteúdo interior do cartão
@@ -2375,6 +2657,7 @@ $(document).ready(function () {
             if (vals.indexOf('mp') !== -1)         chips += chipHtml('Matéria-Prima', evt.dispMP);
             if (vals.indexOf('abast') !== -1)      chips += chipHtml('Abastecimento', evt.mpAbastecida);
             if (chips) h += '<div class="pp-chips">' + chips + '</div>';
+            if (evt.extrato) return h + extratoCartaoHtml(evt);
             // Produzido / planeado; com marca roxa enquanto o valor é do Hydra (provisório)
             var ef = qtdProduzidaEfetiva(evt);
             h += metricasHtml([
@@ -3078,9 +3361,17 @@ $(document).ready(function () {
                 ? escHtml(formatNumeric(ef.v, 'pçs')) + (ef.hydra ? etiquetaHydraHtml('Provisório: vem do Hydra (' + textoHydraAte() + '). Fica gravado na Qtd Produzida quando o registo passa a Produzido.') : '')
                 : '<span class="ohf-porpreencher">aguarda Hydra</span>');
             $('#lblFaltaOHF').html(ef ? faltaHtml(event.qtdPlan, ef.v) : '-');
+            var xe = event.extrato;
+            $('#extratoOHF').toggle(!!xe).html(xe ? extratoPopupHtml(event) : '');
+            if (xe) {
+                $('#lblQtdProdOHF').html((xe.terminou || xe.decorre)
+                    ? escHtml(fmtQ(xe.produzido) + ' pçs') + ((xe.decorre || !xe.confirmado) ? etiquetaHydraHtml(xe.decorre ? 'Turno a decorrer (' + textoHydraAte() + ')' : 'Turno terminado, ainda não fechado (Closed) no Hydra') : '')
+                    : '<span class="ohf-porpreencher">turno por começar</span>');
+                $('#lblFaltaOHF').html(faltaHtml(xe.aFazer, (xe.terminou || xe.decorre) ? xe.produzido : 0));
+            }
 
             // Sequência do mesmo KA em turnos seguidos (incluindo o 1.º): totais
-            var emSequencia = event.cadeiaN > 1;   // 2 ou mais turnos seguidos do mesmo KA
+            var emSequencia = event.cadeiaN > 1 && !xe;   // 2 ou mais turnos seguidos do mesmo KA (sem extrato)
             $('#lblSeqTitle, .seq-ohf').toggle(emSequencia);
             if (emSequencia) {
                 $('#lblSeqTitle').text('Sequência · ' + event.cadeiaN + ' turnos · ' + event.cadeiaDias + (event.cadeiaDias === 1 ? ' dia' : ' dias'));
