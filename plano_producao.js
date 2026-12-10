@@ -1087,7 +1087,6 @@ $(document).ready(function () {
                 var plan = parseFloat(e.qtdPlan); if (isNaN(plan)) plan = 0;
                 // Só herda as faltas da mesma semana; as de semanas anteriores ficam «por recuperar»
                 var herdado = somaDividas(dividas, daSemana), adiantado = credito;
-                var saldoAntes = credito - herdado;
                 var aFazer = Math.max(0, plan + herdado - adiantado);
                 var prod = idx === linhas.length - 1 ? P : Math.min(P, aFazer);
                 P -= prod;
@@ -1096,9 +1095,7 @@ $(document).ready(function () {
                     origens: dividas.filter(daSemana).map(function (d) { return { rotulo: d.evt.extrato.rotulo, falta: d.falta, evt: d.evt }; }),
                     terminou: terminou, decorre: decorre, confirmado: confirmado, fonte: fonte, rotulo: rotulo, semProducao: semProducao,
                     recuperado: 0, recuperadoEm: [], porRecuperar: 0, sobra: 0, perdoado: 0, cumprimento: null, aRecuperarEm: '',
-                    ini: j.ini, fim: j.fim, dia: dia, turno: turno, faltaOriginal: 0,
-                    // Turno a decorrer: saldo do KA «se o turno fechasse agora»
-                    saldoAgora: saldoAntes + prod - plan
+                    ini: j.ini, fim: j.fim, dia: dia, turno: turno, faltaOriginal: 0
                 };
                 if (terminou) {
                     var base = plan + herdado;
@@ -1132,9 +1129,10 @@ $(document).ready(function () {
                     // Previsão: esta linha faz o que tem a fazer; as faltas da mesma semana ficam com ela
                     dividas.forEach(function (d) { if (daSemana(d)) { d.evt.extrato.aRecuperarEm = rotulo; d.falta = 0; } });
                     limparDividas(dividas);
-                    // Turno a decorrer: só o que já sobra depois de a linha em curso não ter nada em
-                    // falta (adiantado + feito − a fazer) desconta na linha seguinte; turnos por
-                    // começar: assume-se que fazem o que têm a fazer
+                    // Só desconta na linha seguinte do CC + KA se o saldo ficar positivo, ou seja,
+                    // se esta linha (e as anteriores) já não tiverem nada em falta: no turno a
+                    // decorrer conta o que já foi feito; nos turnos por começar assume-se que fazem
+                    // o que têm a fazer
                     credito = Math.max(0, adiantado + (decorre ? prod : 0) - plan - herdado);
                 }
             });
@@ -1864,7 +1862,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-12d (em curso: feitos no turno · adiantado primeiro)');
+        console.info('Cronograma PPMS · versão 2026-12-12e (desconta na linha seguinte só com saldo positivo)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2753,8 +2751,7 @@ $(document).ready(function () {
         return String(rotulo || '').replace(/ (Noite|Manhã|Tarde)$/, function (m, t) { return ' ' + t.charAt(0); });
     }
 
-    // O que ainda falta dos que a linha tinha a fazer: a sua falta + o herdado ainda não recuperado.
-    // No turno a decorrer conta a partir do planeado + herdado (o adiantado entra no fecho).
+    // O que ainda falta dos que a linha tinha a fazer: a sua falta + o herdado ainda não recuperado
     function emFaltaExtrato(x) {
         if (!x.terminou) return Math.max(0, x.aFazer - x.produzido);
         return x.porRecuperar + x.origens.reduce(function (a, o) {
@@ -2876,31 +2873,29 @@ $(document).ready(function () {
 
         var comecou = x.terminou || x.decorre;
         var falta = emFaltaExtrato(x);
-        var aFazerMostrado = x.aFazer;
-        var subAFazer = '';
         var tile3;
-        if ((x.terminou || x.decorre) && falta <= 0) tile3 = '<div class="fx-tile bem"><div class="n">✔</div><div class="l">' + (x.decorre ? 'Cumprido · a decorrer' : 'Cumprido' + (x.sobra > 0 ? ' · +' + fmtQ(x.sobra) + ' adiantado' : '')) + '</div></div>';
+        if (x.terminou && falta <= 0) tile3 = '<div class="fx-tile bem"><div class="n">✔</div><div class="l">Cumprido' + (x.sobra > 0 ? ' · +' + fmtQ(x.sobra) + ' adiantado' : '') + '</div></div>';
         else tile3 = '<div class="fx-tile falta"><div class="n">' + fmtQ(falta) + '</div><div class="l">' + (x.terminou ? 'Ainda em falta' : 'Falta') + (x.decorre ? ' · Hydra ' + escHtml(hydraAte ? hydraAte.format('HH:mm') : '') : '') + '</div></div>';
         h += '<div class="fx-tiles"><div class="fx-tile"><div class="n">' + fmtQ(x.planeado) + '</div><div class="l">Planeado</div></div>' +
-             '<div class="fx-tile"><div class="n">' + fmtQ(aFazerMostrado) + '</div><div class="l">A fazer' + subAFazer + '</div></div>' + tile3 + '</div>';
+             '<div class="fx-tile"><div class="n">' + fmtQ(x.aFazer) + '</div><div class="l">A fazer</div></div>' + tile3 + '</div>';
 
         // A conta numa linha
         var c = 'A fazer = <b>' + fmtQ(x.planeado) + '</b> planeado';
         if (x.herdado > 0) c += ' + <span class="mag">' + fmtQ(x.herdado) + '</span> herdado (' + escHtml(x.origens.map(function (o) { return o.rotulo; }).join(', ')) + ')';
         if (x.adiantado > 0) c += ' − <b style="color:#176e17">' + fmtQ(x.adiantado) + '</b> adiantado';
         h += '<div class="fx-conta">' + c + '</div>';
-        if (x.decorre) {
-            h += '<div class="fx-nota ok">Feitos no turno: <b>' + fmtQ(x.produzido) + '</b> · Hydra ' + escHtml(hydraAte ? hydraAte.format('HH:mm') : '—') +
-                 (x.produzido > x.aFazer ? ' · <b>+' + fmtQ(x.produzido - x.aFazer) + '</b> já descontam na linha seguinte' : '') + '</div>';
-        }
 
         // Feito real: o que foi feito no próprio turno + o que foi recuperado depois
-        if (comecou && !x.decorre) {
+        if (comecou) {
             var real = feitoRealExtrato(x), depois = Math.max(0, real - x.produzido);
             var onde = x.recuperadoEm.map(function (rr) { return rr.rotulo + ' ' + fmtQ(rr.qtd); }).join(', ');
             h += '<div class="fx-nota ok">Feito ' + fmtQ(real) + (x.decorre ? ' até agora' : '') +
                  (depois > 0 ? ': ' + fmtQ(x.produzido) + ' no próprio turno + ' + fmtQ(depois) + ' recuperado depois' + (onde ? ' (' + escHtml(onde) + ')' : '') : '') +
                  (x.decorre ? '' : (x.semProducao && !depois ? ' (sem produção no turno)' : (!x.confirmado ? ' (turno a confirmar no Hydra)' : ''))) + '.</div>';
+        }
+        if (x.decorre && x.aFazer > 0) {
+            var esperado = Math.round(x.aFazer * Math.max(0, Math.min(1, moment().diff(x.ini) / x.fim.diff(x.ini))));
+            h += '<div class="fx-nota rit">Ao ritmo do turno devia ir em ~' + fmtQ(esperado) + (x.produzido >= esperado ? ' · está em dia ✔' : ' · atrás ' + fmtQ(esperado - x.produzido)) + '</div>';
         }
         if (x.terminou && falta > 0) {
             var partes = [];
@@ -2940,10 +2935,7 @@ $(document).ready(function () {
         });
         if (linhas.length < 2 && !opcoes.sempre) return '';
         linhas.sort(function (a, b) { return a.dia !== b.dia ? (a.dia < b.dia ? -1 : 1) : ORDEM_TURNO[a.turno] - ORDEM_TURNO[b.turno]; });
-        linhas.forEach(function (l) {
-            if (l.e && l.e.extrato.terminou) l.saldo = l.e.extrato.saldoDepois;
-            else if (l.e && l.e.extrato.decorre) l.saldo = l.e.extrato.saldoAgora;
-        });
+        linhas.forEach(function (l) { if (l.e && l.e.extrato.terminou) l.saldo = l.e.extrato.saldoDepois; });
         var maxAbs = linhas.reduce(function (a, l) { return typeof l.saldo === 'number' ? Math.max(a, Math.abs(l.saldo)) : a; }, 1);
         var ultimo = null;
         linhas.forEach(function (l) { if (typeof l.saldo === 'number') ultimo = l.saldo; });
@@ -2968,7 +2960,7 @@ $(document).ready(function () {
             }
             var y = l.e.extrato, sTxt, sBar = '';
             if (y.terminou) { sTxt = saldoTxt(l.saldo); sBar = barra(l.saldo); }
-            else if (y.decorre) { sTxt = saldoTxt(l.saldo) + ' <small style="color:#7a5b00">agora</small>'; sBar = barra(l.saldo); }
+            else if (y.decorre) sTxt = '<span style="color:#7a5b00">a decorrer</span>';
             else sTxt = '<span style="color:#888">por fazer</span>';
             var dest = opcoes.destacar ? opcoes.destacar.indexOf(l.e) !== -1 : l.e === evt;
             h += '<tr' + (dest ? ' class="atual"' : '') + '><td>' + escHtml(rot) + '</td><td class="n">' + fmtQ(y.planeado) + '</td><td class="n">' +
