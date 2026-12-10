@@ -261,6 +261,8 @@
     .ohf-porpreencher { color: #b26b00; font-style: italic; }
     /* Hydra: quantidade provisória (até ficar gravada na Qtd Produzida) */
     .pp-tag-hydra { display: inline-block; font-size: 10px; font-weight: 700; color: #6d28d9; border: 1px solid #c4b5fd; background: #f5f3ff; border-radius: 3px; padding: 0 4px; margin-left: 4px; vertical-align: 1px; cursor: help; }
+    .legend-bolas { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 700; color: #333; }
+    .legend-bolas span { display: flex; align-items: center; gap: 8px; } .legend-bolas .pp-bola { width: 14px; height: 14px; }
     .pp-bolas { display: flex; justify-content: center; gap: 5px; margin: 3px 0 2px; }
     .pp-bola { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0,0,0,.25); }
     .pp-bola.ok { background: #1f9e1f; } .pp-bola.nok { background: #e02424; } .pp-bola.pend { background: #ffd54a; } .pp-bola.na { background: #fff; }
@@ -428,12 +430,13 @@
                         <div class="legend-card st-ensaio"><span class="pp-tag-ensaio"><i class="fa fa-flask"></i>Ensaio Ferramenta</span></div>
 
                         <div class="legend-sec sep">VALIDAÇÕES:</div>
-                        <div class="legend-chips">
-                            <span class="pp-chip ok"><i class="fa fa-check"></i>OK</span>
-                            <span class="pp-chip nok"><i class="fa fa-times"></i>NOK</span>
-                            <span class="pp-chip pend"><i class="fa fa-clock-o"></i>Pendente</span>
+                        <div class="legend-bolas">
+                            <span><i class="pp-bola ok"></i>OK</span>
+                            <span><i class="pp-bola nok"></i>NOK</span>
+                            <span><i class="pp-bola pend"></i>Pendente</span>
+                            <span><i class="pp-bola na"></i>Por definir</span>
                         </div>
-                        <div class="legend-prio" style="margin-top:6px;display:block"><span class="pp-bolas" style="justify-content:flex-start"><i class="pp-bola ok"></i><i class="pp-bola pend"></i></span>Nos cartões: uma bola por validação, pela ordem <b>Ferramenta · Matéria-Prima · Abastecimento</b> (o nome aparece ao passar o rato).</div>
+                        <div class="legend-prio" style="margin-top:6px;display:block">Uma bola por validação, pela ordem <b>Ferramenta · Matéria-Prima · Abastecimento</b> (o nome aparece ao passar o rato).</div>
                     </div>
 
                 </div>
@@ -612,7 +615,9 @@ $(document).ready(function () {
     }
     function nomeListaTurnos(guid) { return listaTurnos(guid).nome; }
     // Nome interno de uma coluna editável na lista do registo (status, validações, comentários)
+    var COLUNAS_PROD = { status: 'Status', dispFerramenta: 'Disponibilidade_x0020_Ferramenta', dispMP: 'Disponibilidade', mpAbastecida: 'MP_x0020_Abastecida' };
     function nomeColuna(guid, prop) {
+        if (guid === listGuidProd) return COLUNAS_PROD[prop];
         var c = listaTurnos(guid).colunas;
         if (c[prop]) return c[prop];
         return { status: 'Status', comentarios: 'Coment_x00e1_rios' }[prop];
@@ -1049,6 +1054,9 @@ $(document).ready(function () {
                 q = linhas.reduce(function (a, e) { var v = parseFloat(e.qtdProduzida); return a + (isNaN(v) ? 0 : v); }, 0);
                 confirmado = true; fonte = 'lista';
             }
+            // Turno terminado há mais de 1 hora sem nada no Hydra: não houve produção (confirmado)
+            var semProducao = false;
+            if (q === null && terminou && agora.diff(j.fim, 'minutes') >= 60) { confirmado = true; semProducao = true; }
             var P = (terminou || decorre) ? (q || 0) : 0;
             var rotulo = rotuloTurno(dia, turno);
 
@@ -1066,8 +1074,8 @@ $(document).ready(function () {
                 P -= prod;
                 var x = e.extrato = {
                     planeado: plan, herdado: herdado, adiantado: adiantado, aFazer: aFazer, produzido: prod,
-                    origens: dividas.filter(daSemana).map(function (d) { return { rotulo: d.evt.extrato.rotulo, falta: d.falta }; }),
-                    terminou: terminou, decorre: decorre, confirmado: confirmado, fonte: fonte, rotulo: rotulo,
+                    origens: dividas.filter(daSemana).map(function (d) { return { rotulo: d.evt.extrato.rotulo, falta: d.falta, evt: d.evt }; }),
+                    terminou: terminou, decorre: decorre, confirmado: confirmado, fonte: fonte, rotulo: rotulo, semProducao: semProducao,
                     recuperado: 0, recuperadoEm: [], porRecuperar: 0, sobra: 0, perdoado: 0, cumprimento: null, aRecuperarEm: '',
                     ini: j.ini, fim: j.fim, dia: dia, turno: turno, faltaOriginal: 0
                 };
@@ -1232,14 +1240,18 @@ $(document).ready(function () {
     var statusTocado = false;
     var rotulosStatus = null;   // rótulos dos botões do Status (linhas com extrato: «Por preparar» / «Preparada»)
     function podeMarcarPreparada(evt) {
+        if (evt.tipoLista === 'Producao') {
+            var st = textoValidacao(evt.status).toLowerCase();
+            return (st === '' || st === 'planeado' || st === 'preparada') && !qtdProduzidaEfetiva(evt);
+        }
         return !!evt.extrato && !evt.extrato.terminou && !(evt.extrato.produzido > 0);
     }
 
     function preencherEdicaoOHF(evt) {
         eventoEmEdicao = evt;
         statusTocado = false;
-        var vals = validacoesOHF(evt.area);
-        var auto = !!evt.extrato, prep = textoValidacao(evt.status).toLowerCase() === 'preparada';
+        var vals = validacoesDe(evt);
+        var auto = !!evt.extrato || evt.tipoLista === 'Producao', prep = textoValidacao(evt.status).toLowerCase() === 'preparada';
         rotulosStatus = auto ? { 'Planeado': 'Por preparar', 'Preparada': 'Carga preparada' } : null;
         if (!auto) $('#edStatus').html(opcoesHtml(OPCOES_STATUS_OHF, evt.status));
         else if (podeMarcarPreparada(evt)) $('#edStatus').html(opcoesHtml(['Planeado', 'Preparada'], prep ? 'Preparada' : 'Planeado'));
@@ -1255,6 +1267,7 @@ $(document).ready(function () {
         $('.ed-mp').toggle(vals.indexOf('mp') !== -1);
         $('.ed-abast').toggle(vals.indexOf('abast') !== -1);
         $('#edComentarios').val(evt.comentarios || '');
+        $('#edComentarios').closest('.ed-campo').toggle(evt.tipoLista !== 'Producao');   // a lista OPA/OPT não tem Comentários
         ['edStatus', 'edFerramenta', 'edMP', 'edAbast'].forEach(desenharOpcoes);
         // Linhas com extrato: o Status só aparece para marcar a carga antes de o turno começar
         $('#edStatus').closest('.ed-campo').toggle(!auto || podeMarcarPreparada(evt));
@@ -1269,12 +1282,13 @@ $(document).ready(function () {
             if (String(valor === null ? '' : valor) !== String(atual === null || atual === undefined ? '' : atual)) d[nomeColuna(evt.listGuid, campo)] = valor;
         };
         // Linhas com extrato: o Status só segue para a lista se foi mexido (Preparada / Planeado)
-        if (!evt.extrato || statusTocado) muda('status', $('#edStatus').val() || null, textoValidacao(evt.status) || '');
-        var vals = validacoesOHF(evt.area);
+        var auto = !!evt.extrato || evt.tipoLista === 'Producao';
+        if (!auto || statusTocado) muda('status', $('#edStatus').val() || null, textoValidacao(evt.status) || '');
+        var vals = validacoesDe(evt);
         if (vals.indexOf('ferramenta') !== -1) muda('dispFerramenta', $('#edFerramenta').val() || null, textoValidacao(evt.dispFerramenta));
         if (vals.indexOf('mp') !== -1) muda('dispMP', $('#edMP').val() || null, textoValidacao(evt.dispMP));
         if (vals.indexOf('abast') !== -1) muda('mpAbastecida', $('#edAbast').val() || null, textoValidacao(evt.mpAbastecida));
-        muda('comentarios', $('#edComentarios').val() || null, evt.comentarios || '');
+        if (evt.tipoLista !== 'Producao') muda('comentarios', $('#edComentarios').val() || null, evt.comentarios || '');
         return d;
     }
 
@@ -1402,6 +1416,7 @@ $(document).ready(function () {
     function redesenharDepoisDeGravar(evtAbrir) {
         try { calcularExtrato(); } catch (errExt) { console.warn('Erro no extrato por CC + KA:', errExt); }
         if (currentArea && currentCC && modoTurnos()) renderShiftCalendar();
+        else { var $calG = calendarioAtual(); if ($calG) $calG.fullCalendar('refetchEvents'); }
         agendarGraficoKA();
         if (evtAbrir) abrirModalDetalhes(evtAbrir);
     }
@@ -1823,7 +1838,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-11 (extrato · fase 1 · cartões K2 · ficha)');
+        console.info('Cronograma PPMS · versão 2026-12-11b (OPA/OPT com cartões e ficha · em falta explicado)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -1850,6 +1865,8 @@ $(document).ready(function () {
 
                     var event = {
                         tipoLista: 'Producao',
+                        listGuid: listGuidProd,
+                        uid: 'P' + value.ID,
                         title: value.Title ? value.Title : 'Sem Material',
                         start: moment(value.Data).format('YYYY-MM-DD'),
                         dataOriginal: value.Data,
@@ -2640,9 +2657,66 @@ $(document).ready(function () {
 
     function fmtQ(v) { return Math.round(v).toLocaleString('pt-PT'); }
 
+    // Validações de um registo: OPA/OPT tem as três; listas por turnos conforme a área
+    function validacoesDe(evt) {
+        return evt.tipoLista === 'Producao' ? ['ferramenta', 'mp', 'abast'] : validacoesOHF(evt.area);
+    }
+
+    // Números de uma ordem OPA/OPT (sem turnos): planeado, feito (Hydra ou lista), falta / adiantado
+    function contaProducao(evt) {
+        var plan = parseFloat(evt.qtdPlan); if (isNaN(plan)) plan = 0;
+        var ef = qtdProduzidaEfetiva(evt), feito = ef ? ef.v : 0;
+        var st = textoValidacao(evt.status).toLowerCase();
+        return { plan: plan, feito: feito, hydra: !!(ef && ef.hydra), temFeito: !!ef, st: st,
+                 produzido: st === 'produzido', comecou: !!ef || st === 'em curso' || st === 'produzido' };
+    }
+
+    // Cartão K2 de uma ordem OPA/OPT: barra feito / por fazer e números
+    function producaoCartaoHtml(evt) {
+        var c = contaProducao(evt), total = Math.max(c.plan, c.feito, 1);
+        var pc = function (v) { return (100 * v / total).toFixed(1) + '%'; };
+        var falta = Math.max(0, c.plan - c.feito);
+        var h = '<div class="pp-seg">' + (c.feito ? '<i class="sf" style="width:' + pc(c.feito) + '"></i>' : '') +
+                (falta ? '<i class="' + (c.produzido ? 'sh' : 'sr') + '" style="width:' + pc(falta) + '"></i>' : '') + '</div>';
+        var ponto = (c.hydra && !c.produzido) ? '<span class="pp-hydra-dot" title="Quantidade do Hydra · ' + escHtml(textoHydraAte()) + '"></span>' : '';
+        var horas = num(evt.horasPlan) ? ' <span class="h">· ' + num(evt.horasPlan) + ' h</span>' : '';
+        var esq = c.comecou ? (c.produzido && c.feito >= c.plan ? '✔ ' : '') + fmtQ(c.feito) + ' / ' + fmtQ(c.plan) + ponto + horas : fmtQ(c.plan) + ' a fazer' + horas;
+        var dir = '';
+        if (c.feito > c.plan && c.plan > 0) dir = '<span class="ok">+' + fmtQ(c.feito - c.plan) + ' a mais</span>';
+        else if (c.produzido && falta > 0) dir = '<span class="mag">fechado a ' + Math.round(100 * c.feito / (c.plan || 1)) + '% · −' + fmtQ(falta) + '</span>';
+        else if (c.comecou && falta > 0) dir = '<span>falta ' + fmtQ(falta) + '</span>';
+        return h + '<div class="pp-nums"><span>' + esq + '</span>' + (dir ? '<span class="dir">' + dir + '</span>' : '') + '</div>';
+    }
+
+    // Ficha do popup de uma ordem OPA/OPT
+    function fichaProducaoHtml(evt) {
+        var c = contaProducao(evt);
+        var est = textoValidacao(evt.status) || 'Planeado';
+        var h = '<div class="fx-cab"><div><div class="fx-t">' + escHtml(evt.title) + ' · CC ' + escHtml(evt.cc) + '</div>' +
+                '<div class="fx-s">Planeado para ' + escHtml(moment(evt.dataOriginal).locale('pt').format('ddd DD/MM')) +
+                (temPrioridade(evt) ? ' · prioridade ' + escHtml(evt.prioridade) : '') + ' · ' + escHtml(evt.area || '') + '</div></div>' +
+                '<span class="fx-pill pp-card ' + classeStatus(est) + '">' + escHtml(est) + '</span></div>';
+        var falta = Math.max(0, c.plan - c.feito), tile3;
+        if (c.feito > c.plan && c.plan > 0) tile3 = '<div class="fx-tile bem"><div class="n">+' + fmtQ(c.feito - c.plan) + '</div><div class="l">A mais</div></div>';
+        else if (c.produzido && falta === 0) tile3 = '<div class="fx-tile bem"><div class="n">✔</div><div class="l">Cumprido</div></div>';
+        else tile3 = '<div class="fx-tile falta"><div class="n">' + fmtQ(falta) + '</div><div class="l">' + (c.produzido ? 'Ficou por fazer' : 'Falta') + '</div></div>';
+        h += '<div class="fx-tiles"><div class="fx-tile"><div class="n">' + fmtQ(c.plan) + '</div><div class="l">A fazer</div></div>' +
+             '<div class="fx-tile feito"><div class="n">' + (c.temFeito ? fmtQ(c.feito) : '—') + '</div><div class="l">Feito · ' + (c.hydra ? 'Hydra ' + escHtml(hydraAte ? hydraAte.format('HH:mm') : '') : (c.temFeito ? 'lista' : 'ainda sem produção')) + '</div></div>' + tile3 + '</div>';
+        var diaProd = diaRealOHF(evt);
+        var det = [];
+        if (c.comecou && diaProd) det.push('Dia de produção: <b>' + escHtml(moment(diaProd, 'YYYY-MM-DD').locale('pt').format('ddd DD/MM')) + '</b>');
+        if (num(evt.horasPlan)) det.push('Horas planeadas: <b>' + num(evt.horasPlan) + ' h</b>');
+        if (num(evt.mpNecessaria)) det.push('MP necessária: <b>' + num(evt.mpNecessaria) + ' kg</b>');
+        if (num(evt.qtdMinima)) det.push('Qtd mínima: <b>' + num(evt.qtdMinima) + ' pçs</b>');
+        if (num(evt.mpMinima)) det.push('MP mínima: <b>' + num(evt.mpMinima) + ' kg</b>');
+        if (det.length) h += '<div class="fx-conta">' + det.join(' · ') + '</div>';
+        if (c.hydra && !c.produzido) h += '<div class="fx-nota rit">Quantidade provisória do Hydra (' + escHtml(textoHydraAte()) + ').</div>';
+        return h;
+    }
+
     // Bolas de validação (Ferramenta · Matéria-Prima · Abastecimento, conforme a área)
     function bolasValidacaoHtml(evt) {
-        var vals = validacoesOHF(evt.area);
+        var vals = validacoesDe(evt);
         var defs = [['ferramenta', 'Ferramenta', evt.dispFerramenta], ['mp', 'Matéria-Prima', evt.dispMP], ['abast', 'Abastecimento', evt.mpAbastecida]];
         return '<div class="pp-bolas">' + defs.filter(function (d) { return vals.indexOf(d[0]) !== -1; }).map(function (d) {
             return '<i class="pp-bola ' + estadoValidacao(d[2]) + '" title="' + escHtml(d[1] + ': ' + (textoValidacao(d[2]) || 'por definir')) + '"></i>';
@@ -2691,7 +2765,7 @@ $(document).ready(function () {
             ? '<span class="pp-hydra-dot" title="' + escHtml((x.decorre ? 'Turno a decorrer' : 'Turno terminado, ainda não fechado (Closed) no Hydra') + ' · ' + textoHydraAte()) + '"></span>' : '';
         var horas = num(evt.horasPlan) ? ' <span class="h">· ' + num(evt.horasPlan) + ' h</span>' : '';
         var esq, dir = '';
-        if (x.terminou || x.decorre) esq = (x.estado === 'Produzido' ? '✔ ' : '') + fmtQ(x.produzido) + ' / ' + fmtQ(x.aFazer) + ponto + horas;
+        if (x.terminou || x.decorre) esq = (x.estado === 'Produzido' && !x.recuperado ? '✔ ' : '') + fmtQ(x.produzido) + ' / ' + fmtQ(x.aFazer) + ponto + horas;
         else esq = fmtQ(x.aFazer) + ' a fazer' + horas;
 
         var tRec = x.recuperadoEm.map(function (r) { return r.rotulo + ': ' + fmtQ(r.qtd); }).join('\n');
@@ -2744,10 +2818,13 @@ $(document).ready(function () {
                 '<span class="fx-pill pp-card ' + classeEstadoExtrato(x.estado) + '">' + escHtml(x.estado) + '</span></div>';
 
         var comecou = x.terminou || x.decorre;
-        var feitoSub = !comecou ? 'turno por começar' : (x.decorre ? 'Hydra · ' + (hydraAte ? hydraAte.format('HH:mm') : '') : (x.confirmado ? 'Hydra · turno fechado' : 'Hydra · a confirmar'));
+        var feitoSub = !comecou ? 'turno por começar' : (x.decorre ? 'Hydra · ' + (hydraAte ? hydraAte.format('HH:mm') : '') : (x.semProducao ? 'Hydra · sem produção' : (x.confirmado ? 'Hydra · turno fechado' : 'Hydra · a confirmar')));
+        // O que ainda falta dos que esta linha tinha a fazer: a sua falta + o herdado que ainda não foi recuperado
+        var herdEmFalta = x.terminou ? x.origens.reduce(function (a, o) { return a + Math.min(o.falta, (o.evt && o.evt.extrato) ? o.evt.extrato.porRecuperar : 0); }, 0) : 0;
+        var emFaltaTotal = x.porRecuperar + herdEmFalta;
         var falta;
         if (x.terminou) {
-            if (x.porRecuperar > 0) falta = '<div class="fx-tile falta"><div class="n">' + fmtQ(x.porRecuperar) + '</div><div class="l">Em falta</div></div>';
+            if (emFaltaTotal > 0) falta = '<div class="fx-tile falta"><div class="n">' + fmtQ(emFaltaTotal) + '</div><div class="l">Ainda em falta</div></div>';
             else if (x.sobra > 0) falta = '<div class="fx-tile bem"><div class="n">+' + fmtQ(x.sobra) + '</div><div class="l">Adiantado</div></div>';
             else falta = '<div class="fx-tile bem"><div class="n">✔</div><div class="l">' + (x.cumprimento !== null && x.cumprimento < 1 ? 'Fechado a ' + Math.round(100 * x.cumprimento) + '%' : 'Cumprido') + '</div></div>';
         } else {
@@ -2761,6 +2838,18 @@ $(document).ready(function () {
         if (x.herdado > 0) c += ' + <span class="mag">' + fmtQ(x.herdado) + '</span> herdado (' + escHtml(x.origens.map(function (o) { return o.rotulo; }).join(', ')) + ')';
         if (x.adiantado > 0) c += ' − <b style="color:#176e17">' + fmtQ(x.adiantado) + '</b> adiantado';
         h += '<div class="fx-conta">' + c + '</div>';
+        if (x.terminou && x.herdado > 0) {
+            var recDepois = Math.max(0, x.aFazer - x.produzido - emFaltaTotal - (x.perdoado || 0));
+            var partes = [];
+            if (x.porRecuperar > 0) partes.push(fmtQ(x.porRecuperar) + ' deste turno');
+            x.origens.forEach(function (o) {
+                var f = Math.min(o.falta, (o.evt && o.evt.extrato) ? o.evt.extrato.porRecuperar : 0);
+                if (f > 0) partes.push(fmtQ(f) + ' de ' + o.rotulo);
+            });
+            h += '<div class="fx-nota">Dos ' + fmtQ(x.aFazer) + ': <b>' + fmtQ(x.produzido) + '</b> feito neste turno' +
+                 (recDepois > 0 ? ' · <b style="color:#176e17">' + fmtQ(recDepois) + '</b> recuperado depois' : '') +
+                 (emFaltaTotal > 0 ? ' · <b style="color:#8e0e62">' + fmtQ(emFaltaTotal) + '</b> ainda em falta (' + escHtml(partes.join(' + ')) + ')' : '') + '.</div>';
+        }
         if (x.decorre && x.aFazer > 0) {
             var esperado = Math.round(x.aFazer * Math.max(0, Math.min(1, moment().diff(x.ini) / x.fim.diff(x.ini))));
             h += '<div class="fx-nota rit">Ao ritmo do turno devia ir em ~' + fmtQ(esperado) + (x.produzido >= esperado ? ' · está em dia ✔' : ' · atrás ' + fmtQ(esperado - x.produzido)) + '</div>';
@@ -2839,7 +2928,9 @@ $(document).ready(function () {
             h += metricasHtml([{ v: num(evt.qtdEnsaio), u: 'pçs ensaio' }]);
         }
         else if (evt.tipoLista === 'Producao') {
-            h += '<div class="pp-chips">' + chipHtml('Ferramenta', evt.dispFerramenta) + chipHtml('Matéria-Prima', evt.dispMP) + chipHtml('Abastecimento', evt.mpAbastecida) + '</div>';
+            return h + bolasValidacaoHtml(evt) + producaoCartaoHtml(evt);
+        }
+        else if (false) {
             var efP = qtdProduzidaEfetiva(evt);
             h += metricasHtml([
                 { v: efP ? num(efP.v) + ' / ' + num(evt.qtdPlan) : num(evt.qtdPlan),
@@ -3496,7 +3587,8 @@ $(document).ready(function () {
                 element.addClass(classeCartao(event)).html(cartaoInnerHtml(event));
             },
             eventClick: function (event) {
-                abrirModalDetalhes(event);
+                var orig = allEvents.filter(function (x) { return x.tipoLista === event.tipoLista && String(x.id) === String(event.id); })[0];
+                abrirModalDetalhes(orig || event);
             }
         });
     }
@@ -3619,7 +3711,13 @@ $(document).ready(function () {
             $('#lblMPNecessaria').text(formatNumeric(event.mpNecessaria, 'Kg'));
             $('#lblMPMinima').text(formatNumeric(event.mpMinima, 'Kg'));
 
-            $('#btnEditarItem').attr('href', urlEditar(listGuidProd, event.id));
+            $('#btnEditarItem').attr('href', urlEditar(listGuidProd, event.id)).text('Formulário completo').addClass('btn-ohf-form');
+            // Mesmo formato das listas por turnos: ficha + preparação (carga e validações)
+            $('#modalTitle').text('Plano de Produção · ' + (event.area || ''));
+            $('#fichaOHF').html(fichaProducaoHtml(event)).show();
+            $('#modalLinhaBase').hide();
+            preencherEdicaoOHF(event);
+            $('#edTitulo').text('Preparação');
         }
         else {
             $('#lblPopFerramenta').html(getStatusIconHtml(event.dispFerramenta, true));
