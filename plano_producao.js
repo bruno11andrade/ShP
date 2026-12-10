@@ -114,20 +114,22 @@
     .pp-card.st-interrompido, .legend-card.st-interrompido { background-color: #ff8080 !important; }
     .pp-card.st-ensaio,       .legend-card.st-ensaio       { background-color: #a9c7f7 !important; }
     /* Extrato por CC + KA (ideia F) */
-    .st-parcial      { border-left-color: #d90000 !important; }
-    .st-parcial .pp-status { color: #b00000; }  .st-parcial .pp-status i { background-color: #d90000; }
-    .pp-card.st-parcial,      .legend-card.st-parcial      { background-color: #ffb3b3 !important; }
-    .pp-card.st-porrecuperar, .legend-card.st-porrecuperar { background-color: #fff !important; border: 2px dashed #d90000 !important; border-left: 5px solid #d90000 !important; }
+    /* Parcial e Por recuperar: magenta com riscas (incompleto, a falta transita), bem diferente do
+       vermelho sólido do Interrompido */
+    .st-parcial      { border-left-color: #b0127a !important; }
+    .st-parcial .pp-status { color: #8e0e62; }  .st-parcial .pp-status i { background-color: #b0127a; }
+    .pp-card.st-parcial,      .legend-card.st-parcial      { background: repeating-linear-gradient(135deg, #f9d3ea 0 9px, #f3bfe0 9px 18px) !important; }
+    .pp-card.st-porrecuperar, .legend-card.st-porrecuperar { background: #fff !important; border: 2px dashed #b0127a !important; border-left: 5px solid #b0127a !important; }
     .pp-conta { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; font-size: 11px; margin-top: 3px; color: #222; }
-    .pp-conta .her { color: #b00000; font-weight: 700; }
+    .pp-conta .her { color: #8e0e62; font-weight: 700; }
     .pp-conta .adi { color: #176e17; font-weight: 700; }
     .pp-conta .tot { font-weight: 800; border-top: 1px solid rgba(0,0,0,.25); padding-top: 1px; }
     .pp-badges { margin-top: 3px; display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; }
     .pp-badge { font-size: 10px; font-weight: 800; border-radius: 9px; padding: 1px 7px; color: #fff; white-space: nowrap; }
-    .pp-badge.mal { background: #d90000; } .pp-badge.bem { background: #1f9e1f; } .pp-badge.info { background: #6c757d; }
+    .pp-badge.mal { background: #b0127a; } .pp-badge.bem { background: #1f9e1f; } .pp-badge.info { background: #6c757d; }
     .pp-barra { height: 6px; border-radius: 3px; background: rgba(0,0,0,.15); overflow: hidden; margin-top: 3px; }
     .pp-barra i { display: block; height: 100%; background: #1f9e1f; }
-    .pp-porrec { font-size: 11px; font-weight: 700; color: #b00000; text-align: center; margin-top: 2px; }
+    .pp-porrec { font-size: 11px; font-weight: 700; color: #8e0e62; text-align: center; margin-top: 2px; }
     .ext-tab { width: 100%; font-size: 12.5px; margin-top: 4px; }
     .ext-tab td { padding: 2px 4px; } .ext-tab td:last-child { text-align: right; font-weight: 700; }
     .ext-tab tr.tot td { border-top: 1px solid #ccc; font-weight: 800; }
@@ -1788,7 +1790,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-10c (extrato · fase 1 · herdado só na mesma semana)');
+        console.info('Cronograma PPMS · versão 2026-12-10d (extrato · fase 1 · Parcial em magenta)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
