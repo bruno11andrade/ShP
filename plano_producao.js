@@ -120,6 +120,8 @@
     .st-parcial .pp-status { color: #8e0e62; }  .st-parcial .pp-status i { background-color: #b0127a; }
     .pp-card.st-parcial,      .legend-card.st-parcial      { background: repeating-linear-gradient(135deg, #f9d3ea 0 9px, #f3bfe0 9px 18px) !important; }
     .pp-card.st-porrecuperar, .legend-card.st-porrecuperar { background: #fff !important; border: 2px dashed #b0127a !important; border-left: 5px solid #b0127a !important; }
+    .pp-card.st-porrecuperar.em-curso, .legend-card.st-porrecuperar.em-curso { background: #ffe04d !important; border-color: #b0127a !important; }
+    .pp-card.st-porrecuperar.em-curso .pp-porrec { color: #6b5300; }
     .pp-conta { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; font-size: 11px; margin-top: 3px; color: #222; }
     .pp-conta .her { color: #8e0e62; font-weight: 700; }
     .pp-conta .adi { color: #176e17; font-weight: 700; }
@@ -436,6 +438,7 @@
                         <div class="legend-card st-produzido"><span class="pp-status"><i></i>Produzido</span></div>
                         <div class="legend-card st-parcial" title="Turno fechado abaixo de 85% do que havia a fazer: o que falta passa para a linha seguinte do mesmo KA"><span class="pp-status"><i></i>Parcial (falta transita)</span></div>
                         <div class="legend-card st-porrecuperar" title="Falta de turnos anteriores sem nova linha planeada desse KA"><span class="pp-status"><i></i>Por recuperar</span></div>
+                        <div class="legend-card st-porrecuperar em-curso" title="Falta de turnos anteriores a ser produzida neste turno"><span class="pp-status"><i></i>A recuperar</span></div>
                         <div class="legend-card st-interrompido"><span class="pp-status"><i></i>Interrompido</span></div>
                     </div>
 
@@ -1050,6 +1053,7 @@ $(document).ready(function () {
         });
 
         var dividas = [];   // { evt, falta, semana } por ordem de antiguidade
+        var recAgora = null; // produção do turno atual (sem plano) a recuperar faltas
         var credito = 0;    // adiantado (produzido a mais) para as linhas seguintes da mesma semana
         var semanaCredito = '';
 
@@ -1078,6 +1082,10 @@ $(document).ready(function () {
             var rotulo = rotuloTurno(dia, turno);
 
             if (!linhas.length) {             // produção num turno sem linha planeada: abate o mais antigo
+                if (decorre && P > 0 && dividas.length) {
+                    // Turno atual a recuperar: lembra o que estava em falta antes desta produção
+                    recAgora = { antes: somaDividas(dividas), feito: P, origens: dividas.map(function (d) { return { evt: d.evt, falta: d.falta }; }) };
+                }
                 if (P > 0) credito += pagarDividas(dividas, P, rotulo);
                 saldoTurnoSemPlano[g.chave + '|' + t] = credito - somaDividas(dividas, daSemana);
                 return;
@@ -1139,11 +1147,15 @@ $(document).ready(function () {
         });
 
         // Saldo sem nenhuma linha seguinte: cartão «por recuperar» no turno atual
-        if (dividas.length) {
+        // (se o turno atual está a recuperar, o cartão fica até o turno acabar, mesmo já sem falta)
+        if (dividas.length || recAgora) {
             var atual = turnoReal(agora);
+            var origens = recAgora ? recAgora.origens : dividas.map(function (d) { return { evt: d.evt, falta: d.falta }; });
+            var falta = somaDividas(dividas);
             porRecuperar.push({
-                cc: g.cc, ka: g.ka, area: dividas[0].evt.area, dia: atual.dia, turno: atual.turno,
-                falta: somaDividas(dividas), origens: dividas.map(function (d) { return { evt: d.evt, falta: d.falta }; })
+                cc: g.cc, ka: g.ka, area: origens[0].evt.area, dia: atual.dia, turno: atual.turno,
+                aFazer: recAgora ? recAgora.antes : falta, falta: falta,
+                emCurso: !!recAgora, feitoAgora: recAgora ? recAgora.feito : 0, origens: origens
             });
         }
     }
@@ -1862,7 +1874,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-12e (desconta na linha seguinte só com saldo positivo)');
+        console.info('Cronograma PPMS · versão 2026-12-12f (por recuperar com A fazer / Falta)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2973,20 +2985,23 @@ $(document).ready(function () {
     function fichaPorRecuperarHtml(pr) {
         var t = obterTurno(pr.turno);
         var recuperado = pr.origens.reduce(function (a, o) { return a + o.evt.extrato.recuperado; }, 0);
+        var faltaDe = function (o) { return Math.max(0, o.evt.extrato.porRecuperar); };
         var h = '<div class="fx-cab"><div><div class="fx-t">' + escHtml(pr.ka) + ' · CC ' + escHtml(pr.cc) + '</div>' +
                 '<div class="fx-s">Por recuperar · ' + pr.origens.length + (pr.origens.length === 1 ? ' turno em falta' : ' turnos em falta') + ' · ' + escHtml(pr.area || '') + '</div></div>' +
-                '<span class="fx-pill pp-card st-porrecuperar">Por recuperar</span></div>';
-        h += '<div class="fx-tiles"><div class="fx-tile falta"><div class="n">' + fmtQ(pr.falta) + '</div><div class="l">Em falta</div></div>' +
-             '<div class="fx-tile"><div class="n">' + pr.origens.length + '</div><div class="l">Turnos em falta</div></div>' +
-             '<div class="fx-tile feito"><div class="n">' + fmtQ(recuperado) + '</div><div class="l">Já recuperado</div></div></div>';
+                '<span class="fx-pill pp-card st-porrecuperar' + (pr.emCurso ? ' em-curso' : '') + '">' + (pr.emCurso ? 'A recuperar' : 'Por recuperar') + '</span></div>';
+        h += '<div class="fx-tiles"><div class="fx-tile"><div class="n">' + fmtQ(pr.aFazer) + '</div><div class="l">A fazer</div></div>' +
+             (pr.falta > 0 ? '<div class="fx-tile falta"><div class="n">' + fmtQ(pr.falta) + '</div><div class="l">Falta' + (pr.emCurso ? ' · Hydra ' + escHtml(hydraAte ? hydraAte.format('HH:mm') : '') : '') + '</div></div>'
+                           : '<div class="fx-tile bem"><div class="n">✔</div><div class="l">Recuperado</div></div>') +
+             (pr.emCurso ? '<div class="fx-tile feito"><div class="n">' + fmtQ(pr.feitoAgora) + '</div><div class="l">Feitos neste turno</div></div>'
+                         : '<div class="fx-tile feito"><div class="n">' + fmtQ(recuperado) + '</div><div class="l">Já recuperado</div></div>') + '</div>';
         h += '<table class="fx-lista">';
         pr.origens.forEach(function (o) {
             var y = o.evt.extrato;
             h += '<tr><td>' + escHtml(y.rotulo) + '</td><td>planeado ' + fmtQ(y.planeado) + ' · feito ' + fmtQ(y.produzido) +
                  (y.recuperado > 0 ? ' · <span style="color:#176e17">recuperado ' + fmtQ(y.recuperado) + '</span>' : '') + '</td>' +
-                 '<td class="n" style="color:#8e0e62">−' + fmtQ(o.falta) + '</td></tr>';
+                 '<td class="n" style="color:' + (faltaDe(o) > 0 ? '#8e0e62">−' + fmtQ(faltaDe(o)) : '#176e17">✔') + '</td></tr>';
         });
-        h += '<tr class="tot"><td colspan="2">Total por recuperar</td><td class="n" style="color:#8e0e62">−' + fmtQ(pr.falta) + '</td></tr></table>';
+        h += '<tr class="tot"><td colspan="2">Total por recuperar</td><td class="n" style="color:' + (pr.falta > 0 ? '#8e0e62">−' + fmtQ(pr.falta) : '#176e17">✔') + '</td></tr></table>';
         h += '<div class="fx-nota">Não há nova linha deste KA nesta semana: estas peças ficam por recuperar até serem produzidas (em qualquer turno) ou encerradas pelo planeador.</div>';
         var evtRef = pr.origens[pr.origens.length - 1].evt;
         h += semanaKAHtml(evtRef, { aberto: true, sempre: true, destacar: pr.origens.map(function (o) { return o.evt; }) });
@@ -3005,13 +3020,14 @@ $(document).ready(function () {
 
     // Cartão «por recuperar»: falta de turnos anteriores sem nova linha planeada desse KA
     function porRecuperarHtml(pr) {
-        var orig = pr.origens.map(function (o) { return o.evt.extrato.rotulo + ': ' + fmtQ(o.falta); }).join('\n');
-        return '<div class="pp-card st-porrecuperar turno-evento" data-tipo="PorRecuperar" data-id="' + escHtml(chaveCCKA(pr.cc, pr.ka)) + '" title="' + escHtml('Por recuperar de:\n' + orig) + '">' +
+        var orig = pr.origens.map(function (o) { return o.evt.extrato.rotulo + ': ' + (o.evt.extrato.porRecuperar > 0 ? '−' + fmtQ(o.evt.extrato.porRecuperar) : '✔'); }).join('\n');
+        var c = function (l, v, cls) { return '<span class="q4' + (cls ? ' ' + cls : '') + '"><small>' + l + '</small><b>' + v + '</b></span>'; };
+        var ponto = pr.emCurso ? '<span class="pp-hydra-dot" title="A recuperar neste turno · ' + escHtml(textoHydraAte()) + '"></span>' : '';
+        var dica = (pr.emCurso ? 'A recuperar neste turno: ' + fmtQ(pr.feitoAgora) + ' feitas\n' : '') + 'Por recuperar de:\n' + orig;
+        return '<div class="pp-card st-porrecuperar' + (pr.emCurso ? ' em-curso' : '') + ' turno-evento" data-tipo="PorRecuperar" data-id="' + escHtml(chaveCCKA(pr.cc, pr.ka)) + '" title="' + escHtml(dica) + '">' +
                '<div class="pp-top"><div class="pp-ka">' + escHtml(pr.ka) + '</div></div>' +
-               '<div class="pp-porrec">Por recuperar · ' + fmtQ(pr.falta) + ' pçs</div>' +
-               '<div class="pp-conta">' + pr.origens.map(function (o) {
-                   return '<span>' + escHtml(rotuloCurto(o.evt.extrato.rotulo)) + '</span><span class="mag">−' + fmtQ(o.falta) + '</span>';
-               }).join('') + '</div></div>';
+               '<div class="pp-porrec">' + (pr.emCurso ? 'A recuperar' : 'Por recuperar') + '</div>' +
+               '<div class="pp-q4">' + c('A fazer', fmtQ(pr.aFazer)) + c('Falta', (pr.falta > 0 ? fmtQ(pr.falta) : '✔') + ponto, pr.falta > 0 ? 'qx' : 'qok') + '</div></div>';
     }
 
     // Conteúdo interior do cartão
