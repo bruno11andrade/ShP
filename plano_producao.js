@@ -273,7 +273,6 @@
     .pp-seg .sf { background: #1f9e1f; } .pp-seg .sc { background: #7fd18f; }
     .pp-seg .sh { background: repeating-linear-gradient(135deg, #b0127a 0 4px, #d24fa4 4px 8px); }
     .pp-seg .sr { background: rgba(0,0,0,.14); }
-    .pp-seg .ritmo { position: absolute; top: -2px; bottom: -2px; width: 2px; background: #111; }
     /* K5: mosaico 2 × 2 (Planeado · A fazer / Feito · Falta), a Falta pintada */
     .pp-q4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin-top: 3px; text-align: center; }
     .pp-q4 .q4 { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; background: rgba(255,255,255,.72); border-radius: 5px; padding: 2px 0 3px; }
@@ -1886,7 +1885,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-12i (falta de cada linha só a sua)');
+        console.info('Cronograma PPMS · versão 2026-12-12j (A fazer · início do turno, sem ritmo)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2748,7 +2747,7 @@ $(document).ready(function () {
         else if (c.produzido && falta === 0) tile3 = '<div class="fx-tile bem"><div class="n">✔</div><div class="l">Cumprido</div></div>';
         else tile3 = '<div class="fx-tile falta"><div class="n">' + fmtQ(falta) + '</div><div class="l">' + (c.produzido ? 'Ficou por fazer' : 'Falta') + '</div></div>';
         h += '<div class="fx-tiles"><div class="fx-tile"><div class="n">' + fmtQ(c.plan) + '</div><div class="l">Planeado</div></div>' +
-             '<div class="fx-tile"><div class="n">' + fmtQ(c.plan) + '</div><div class="l">A fazer</div></div>' + tile3 + '</div>';
+             '<div class="fx-tile"><div class="n">' + fmtQ(c.plan) + '</div><div class="l">A fazer · início do turno</div></div>' + tile3 + '</div>';
         h += '<div class="fx-nota ok">' + (c.temFeito ? 'Feito ' + fmtQ(c.feito) + (c.hydra ? ' (Hydra ' + escHtml(hydraAte ? hydraAte.format('HH:mm') : '') + ')' : ' (lista)') : 'Ainda sem produção.') + '</div>';
         var diaProd = diaRealOHF(evt);
         var det = [];
@@ -2835,12 +2834,6 @@ $(document).ready(function () {
                 (g.rec ? '<i class="sc" style="width:' + pc(g.rec) + '" title="Recuperado noutro turno"></i>' : '') +
                 (g.herd ? '<i class="sh" style="width:' + pc(g.herd) + '"></i>' : '') +
                 (g.resto ? '<i class="sr" style="width:' + pc(g.resto) + '"></i>' : '');
-        if (x.decorre && x.aFazer > 0) {
-            // Marca do ritmo: onde devia ir agora se o turno corresse ao ritmo certo
-            var frac = Math.max(0, Math.min(1, moment().diff(x.ini) / x.fim.diff(x.ini)));
-            var esperado = Math.round(x.aFazer * frac);
-            h += '<span class="ritmo" style="left:' + pc(esperado) + '" title="Ao ritmo do turno devia ir em ~' + fmtQ(esperado) + '"></span>';
-        }
         h += '</div>';
 
         var ponto = (x.decorre || (x.terminou && !x.confirmado))
@@ -2909,7 +2902,7 @@ $(document).ready(function () {
         if (x.terminou && falta <= 0) tile3 = '<div class="fx-tile bem"><div class="n">✔</div><div class="l">Cumprido' + (x.sobra > 0 ? ' · +' + fmtQ(x.sobra) + ' adiantado' : '') + '</div></div>';
         else tile3 = '<div class="fx-tile falta"><div class="n">' + fmtQ(falta) + '</div><div class="l">' + (x.terminou ? 'Ainda em falta' : 'Falta') + (x.decorre ? ' · Hydra ' + escHtml(hydraAte ? hydraAte.format('HH:mm') : '') : '') + '</div></div>';
         h += '<div class="fx-tiles"><div class="fx-tile"><div class="n">' + fmtQ(x.planeado) + '</div><div class="l">Planeado</div></div>' +
-             '<div class="fx-tile"><div class="n">' + fmtQ(x.aFazer) + '</div><div class="l">A fazer</div></div>' + tile3 + '</div>';
+             '<div class="fx-tile"><div class="n">' + fmtQ(x.aFazer) + '</div><div class="l">A fazer · início do turno</div></div>' + tile3 + '</div>';
 
         // A conta numa linha
         var c = 'A fazer = <b>' + fmtQ(x.planeado) + '</b> planeado';
@@ -2924,10 +2917,6 @@ $(document).ready(function () {
             h += '<div class="fx-nota ok">Feito ' + fmtQ(real) + (x.decorre ? ' até agora' : '') +
                  (depois > 0 ? ': ' + fmtQ(x.produzido) + ' no próprio turno + ' + fmtQ(depois) + ' recuperado depois' + (onde ? ' (' + escHtml(onde) + ')' : '') : '') +
                  (x.decorre ? '' : (x.semProducao && !depois ? ' (sem produção no turno)' : (!x.confirmado ? ' (turno a confirmar no Hydra)' : ''))) + '.</div>';
-        }
-        if (x.decorre && x.aFazer > 0) {
-            var esperado = Math.round(x.aFazer * Math.max(0, Math.min(1, moment().diff(x.ini) / x.fim.diff(x.ini))));
-            h += '<div class="fx-nota rit">Ao ritmo do turno devia ir em ~' + fmtQ(esperado) + (x.produzido >= esperado ? ' · está em dia ✔' : ' · atrás ' + fmtQ(esperado - x.produzido)) + '</div>';
         }
         if (x.terminou && falta > 0) {
             var partes = [];
@@ -3009,7 +2998,7 @@ $(document).ready(function () {
         var h = '<div class="fx-cab"><div><div class="fx-t">' + escHtml(pr.ka) + ' · CC ' + escHtml(pr.cc) + '</div>' +
                 '<div class="fx-s">Por recuperar · ' + pr.origens.length + (pr.origens.length === 1 ? ' turno em falta' : ' turnos em falta') + ' · ' + escHtml(pr.area || '') + '</div></div>' +
                 '<span class="fx-pill pp-card st-porrecuperar' + (pr.emCurso ? ' em-curso' : '') + '">' + (pr.emCurso ? 'A recuperar' : 'Por recuperar') + '</span></div>';
-        h += '<div class="fx-tiles"><div class="fx-tile"><div class="n">' + fmtQ(pr.aFazer) + '</div><div class="l">A fazer</div></div>' +
+        h += '<div class="fx-tiles"><div class="fx-tile"><div class="n">' + fmtQ(pr.aFazer) + '</div><div class="l">A fazer · início do turno</div></div>' +
              (pr.falta > 0 ? '<div class="fx-tile falta"><div class="n">' + fmtQ(pr.falta) + '</div><div class="l">Falta' + (pr.emCurso ? ' · Hydra ' + escHtml(hydraAte ? hydraAte.format('HH:mm') : '') : '') + '</div></div>'
                            : '<div class="fx-tile bem"><div class="n">✔</div><div class="l">Recuperado</div></div>') +
              (pr.emCurso ? '<div class="fx-tile feito"><div class="n">' + fmtQ(pr.feitoAgora) + '</div><div class="l">Feitos neste turno</div></div>'
