@@ -951,23 +951,34 @@ $(document).ready(function () {
     }
 
     // Paga o que está por recuperar (o mais antigo primeiro); devolve o que sobra
-    function pagarDividas(dividas, disponivel, rotulo) {
-        while (disponivel > 0 && dividas.length) {
-            var d = dividas[0], x = Math.min(d.falta, disponivel);
+    // Paga o que está por recuperar (o mais antigo primeiro); devolve o que sobra.
+    // filtro (opcional): só as faltas que o cumprem (ex.: só as da mesma semana)
+    function pagarDividas(dividas, disponivel, rotulo, filtro) {
+        for (var i = 0; i < dividas.length && disponivel > 0; i++) {
+            var d = dividas[i];
+            if (filtro && !filtro(d)) continue;
+            var x = Math.min(d.falta, disponivel);
             d.falta -= x; disponivel -= x;
             d.evt.extrato.porRecuperar = d.falta;
             d.evt.extrato.recuperado += x;
             d.evt.extrato.recuperadoEm.push({ rotulo: rotulo, qtd: x });
-            if (d.falta <= 0) {
-                d.evt.extrato.estado = 'Produzido';      // já tudo recuperado
-                dividas.shift();
-            }
+            if (d.falta <= 0) d.evt.extrato.estado = 'Produzido';      // já tudo recuperado
         }
+        limparDividas(dividas);
         return disponivel;
     }
 
-    function somaDividas(dividas) {
-        return dividas.reduce(function (a, d) { return a + d.falta; }, 0);
+    function limparDividas(dividas) {
+        for (var i = dividas.length - 1; i >= 0; i--) if (dividas[i].falta <= 0) dividas.splice(i, 1);
+    }
+
+    function somaDividas(dividas, filtro) {
+        return dividas.reduce(function (a, d) { return a + (!filtro || filtro(d) ? d.falta : 0); }, 0);
+    }
+
+    // Semana (segunda a domingo) de um dia: o herdado e o adiantado só passam dentro da mesma semana
+    function semanaDe(dia) {
+        return moment(dia, 'YYYY-MM-DD').format('GGGG-WW');
     }
 
     function extratoCCKA(g, agora) {
@@ -981,11 +992,16 @@ $(document).ready(function () {
             return ORDEM_TURNO[A[1]] - ORDEM_TURNO[B[1]];
         });
 
-        var dividas = [];   // { evt, falta } por ordem de antiguidade
-        var credito = 0;    // adiantado (produzido a mais) disponível para as linhas seguintes
+        var dividas = [];   // { evt, falta, semana } por ordem de antiguidade
+        var credito = 0;    // adiantado (produzido a mais) para as linhas seguintes da mesma semana
+        var semanaCredito = '';
 
         ordem.forEach(function (t) {
             var p = t.split('|'), dia = p[0], turno = p[1];
+            var semana = semanaDe(dia);
+            if (semana !== semanaCredito) { credito = 0; semanaCredito = semana; }   // o adiantado não passa de semana
+            var daSemana = function (d) { return d.semana === semana; };
+            var deOutraSemana = function (d) { return d.semana !== semana; };
             var j = janelaTurno(dia, turno);
             var terminou = !agora.isBefore(j.fim);
             var decorre = !terminou && !agora.isBefore(j.ini);
@@ -1001,46 +1017,54 @@ $(document).ready(function () {
             var P = (terminou || decorre) ? (q || 0) : 0;
             var rotulo = rotuloTurno(dia, turno);
 
-            if (!linhas.length) {             // produção num turno sem linha planeada
+            if (!linhas.length) {             // produção num turno sem linha planeada: abate o mais antigo
                 if (P > 0) credito += pagarDividas(dividas, P, rotulo);
                 return;
             }
 
             linhas.forEach(function (e, idx) {
                 var plan = parseFloat(e.qtdPlan); if (isNaN(plan)) plan = 0;
-                var herdado = somaDividas(dividas), adiantado = credito;
+                // Só herda as faltas da mesma semana; as de semanas anteriores ficam «por recuperar»
+                var herdado = somaDividas(dividas, daSemana), adiantado = credito;
                 var aFazer = Math.max(0, plan + herdado - adiantado);
                 var prod = idx === linhas.length - 1 ? P : Math.min(P, aFazer);
                 P -= prod;
                 var x = e.extrato = {
                     planeado: plan, herdado: herdado, adiantado: adiantado, aFazer: aFazer, produzido: prod,
-                    origens: dividas.map(function (d) { return { rotulo: d.evt.extrato.rotulo, falta: d.falta }; }),
+                    origens: dividas.filter(daSemana).map(function (d) { return { rotulo: d.evt.extrato.rotulo, falta: d.falta }; }),
                     terminou: terminou, decorre: decorre, confirmado: confirmado, fonte: fonte, rotulo: rotulo,
                     recuperado: 0, recuperadoEm: [], porRecuperar: 0, sobra: 0, perdoado: 0, cumprimento: null, aRecuperarEm: ''
                 };
                 if (terminou) {
                     var base = plan + herdado;
                     x.cumprimento = base > 0 ? (adiantado + prod) / base : null;
-                    var disp = pagarDividas(dividas, credito + prod, rotulo);
+                    // 1.º as faltas herdadas (mesma semana), 2.º o planeado desta linha
+                    var disp = pagarDividas(dividas, credito + prod, rotulo, daSemana);
                     credito = 0;
                     var faltaPropria = Math.max(0, plan - disp);
-                    x.sobra = Math.max(0, disp - plan);
+                    var sobra = Math.max(0, disp - plan);
                     if (base === 0 || x.cumprimento >= EXTRATO_CUMPRIDO) {
                         x.estado = 'Produzido';
-                        x.perdoado = faltaPropria + somaDividas(dividas);   // diferença que não transita
-                        dividas.forEach(function (d) { d.evt.extrato.porRecuperar = 0; d.evt.extrato.fechadoPor = rotulo; d.evt.extrato.estado = 'Produzido'; });
-                        dividas.length = 0;
+                        x.perdoado = faltaPropria + somaDividas(dividas, daSemana);   // diferença que não transita
+                        dividas.forEach(function (d) {
+                            if (!daSemana(d)) return;
+                            d.evt.extrato.porRecuperar = 0; d.evt.extrato.fechadoPor = rotulo; d.evt.extrato.estado = 'Produzido'; d.falta = 0;
+                        });
+                        limparDividas(dividas);
                     } else {
                         x.estado = 'Parcial';
-                        if (faltaPropria > 0) { x.porRecuperar = faltaPropria; dividas.push({ evt: e, falta: faltaPropria }); }
+                        if (faltaPropria > 0) { x.porRecuperar = faltaPropria; dividas.push({ evt: e, falta: faltaPropria, semana: semana }); }
                     }
-                    credito = x.sobra;
+                    // 3.º o que sobra recupera faltas de semanas anteriores; o resto fica adiantado
+                    sobra = pagarDividas(dividas, sobra, rotulo, deOutraSemana);
+                    x.sobra = sobra;
+                    credito = sobra;
                 } else {
                     var preparada = textoValidacao(e.status).toLowerCase() === 'preparada';
                     x.estado = decorre && prod > 0 ? 'Em curso' : (preparada ? 'Preparada' : 'Planeado');
-                    // Previsão: esta linha faz o que tem a fazer; o herdado fica com ela
-                    dividas.forEach(function (d) { d.evt.extrato.aRecuperarEm = rotulo; });
-                    dividas.length = 0;
+                    // Previsão: esta linha faz o que tem a fazer; as faltas da mesma semana ficam com ela
+                    dividas.forEach(function (d) { if (daSemana(d)) { d.evt.extrato.aRecuperarEm = rotulo; d.falta = 0; } });
+                    limparDividas(dividas);
                     credito = Math.max(0, adiantado - plan - herdado);
                 }
             });
@@ -1764,7 +1788,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-10b (extrato · fase 1 · Status automático)');
+        console.info('Cronograma PPMS · versão 2026-12-10c (extrato · fase 1 · herdado só na mesma semana)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
