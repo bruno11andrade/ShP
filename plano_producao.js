@@ -273,7 +273,7 @@
     .pp-seg .sf { background: #1f9e1f; } .pp-seg .sc { background: #7fd18f; }
     .pp-seg .sh { background: repeating-linear-gradient(135deg, #b0127a 0 4px, #d24fa4 4px 8px); }
     .pp-seg .sr { background: rgba(0,0,0,.14); }
-    /* K5: mosaico 2 × 2 (Planeado · A fazer / Feito · Falta), a Falta pintada */
+    /* K5: mosaico 2 × 2 (Planeado · Por fazer / Feito · Falta), a Falta pintada */
     .pp-q4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; margin-top: 3px; text-align: center; }
     .pp-q4 .q4 { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; background: rgba(255,255,255,.72); border-radius: 5px; padding: 2px 0 3px; }
     .pp-q4 small { font-size: 9px; font-weight: 700; color: rgba(0,0,0,.6); white-space: nowrap; overflow: hidden; }
@@ -1891,7 +1891,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-12k (a recuperar com linha seguinte)');
+        console.info('Cronograma PPMS · versão 2026-12-12l (Por fazer)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2753,7 +2753,7 @@ $(document).ready(function () {
         else if (c.produzido && falta === 0) tile3 = '<div class="fx-tile bem"><div class="n">✔</div><div class="l">Cumprido</div></div>';
         else tile3 = '<div class="fx-tile falta"><div class="n">' + fmtQ(falta) + '</div><div class="l">' + (c.produzido ? 'Ficou por fazer' : 'Falta') + '</div></div>';
         h += '<div class="fx-tiles"><div class="fx-tile"><div class="n">' + fmtQ(c.plan) + '</div><div class="l">Planeado</div></div>' +
-             '<div class="fx-tile"><div class="n">' + fmtQ(c.plan) + '</div><div class="l">A fazer · início do turno</div></div>' + tile3 + '</div>';
+             '<div class="fx-tile"><div class="n">' + fmtQ(c.plan) + '</div><div class="l">Por fazer · início do turno</div></div>' + tile3 + '</div>';
         h += '<div class="fx-nota ok">' + (c.temFeito ? 'Feito ' + fmtQ(c.feito) + (c.hydra ? ' (Hydra ' + escHtml(hydraAte ? hydraAte.format('HH:mm') : '') + ')' : ' (lista)') : 'Ainda sem produção.') + '</div>';
         var diaProd = diaRealOHF(evt);
         var det = [];
@@ -2802,16 +2802,16 @@ $(document).ready(function () {
         return x.produzido + Math.max(0, x.aFazer - x.produzido - emFaltaComHerdado(x) - (x.perdoado || 0));
     }
 
-    // Três números do cartão: Planeado · A fazer (em cima) e Falta (em baixo, pintada)
+    // Três números do cartão: Planeado · Por fazer (em cima) e Falta (em baixo, pintada)
     function tresNumerosHtml(plan, aFazer, falta, extraFalta, classeFalta) {
         var c = function (l, v, cls) { return '<span class="q4' + (cls ? ' ' + cls : '') + '"><small>' + l + '</small><b>' + v + '</b></span>'; };
-        return '<div class="pp-q4">' + c('Planeado', plan) + c('A fazer', aFazer) + c('Falta', falta + (extraFalta || ''), (classeFalta || 'qx') + ' q4l') + '</div>';
+        return '<div class="pp-q4">' + c('Planeado', plan) + c('Por fazer', aFazer) + c('Falta', falta + (extraFalta || ''), (classeFalta || 'qx') + ' q4l') + '</div>';
     }
 
-    // Quatro números do cartão: Planeado · A fazer · Feito · Falta
+    // Quatro números do cartão: Planeado · Por fazer · Feito · Falta
     function quatroNumerosHtml(plan, aFazer, feito, falta, extraFeito, classeFalta) {
         var c = function (l, v, cls) { return '<span class="q4' + (cls ? ' ' + cls : '') + '"><small>' + l + '</small><b>' + v + '</b></span>'; };
-        return '<div class="pp-q4">' + c('Planeado', plan) + c('A fazer', aFazer) + c('Feito', feito + (extraFeito || ''), 'qf') + c('Falta', falta, classeFalta || 'qx') + '</div>';
+        return '<div class="pp-q4">' + c('Planeado', plan) + c('Por fazer', aFazer) + c('Feito', feito + (extraFeito || ''), 'qf') + c('Falta', falta, classeFalta || 'qx') + '</div>';
     }
 
     // Partes da barra: feito (verde) · herdado por fazer (magenta) · resto por fazer / em falta
@@ -2831,7 +2831,7 @@ $(document).ready(function () {
         return { total: total, feito: feito, rec: rec, herd: herd, resto: resto };
     }
 
-    // Cartão K2: KA · bolas · barra segmentada · números (esquerda: feito / a fazer; direita: o saldo)
+    // Cartão K2: KA · bolas · barra segmentada · números (esquerda: feito / por fazer; direita: o saldo)
     function extratoCartaoHtml(evt) {
         var x = evt.extrato, g = segmentosExtrato(x);
         var pc = function (v) { return (100 * v / g.total).toFixed(1) + '%'; };
@@ -2877,7 +2877,7 @@ $(document).ready(function () {
         h += '<tr><td>Planeado</td><td>' + fmtQ(x.planeado) + ' pçs</td></tr>';
         if (x.herdado > 0) h += '<tr><td style="color:#b00000">Herdado <small>(' + escHtml(x.origens.map(function (o) { return o.rotulo + ' ' + fmtQ(o.falta); }).join(' · ')) + ')</small></td><td style="color:#b00000">+' + fmtQ(x.herdado) + '</td></tr>';
         if (x.adiantado > 0) h += '<tr><td style="color:#176e17">Adiantado</td><td style="color:#176e17">−' + fmtQ(x.adiantado) + '</td></tr>';
-        h += '<tr class="tot"><td>A fazer</td><td>' + fmtQ(x.aFazer) + ' pçs</td></tr>';
+        h += '<tr class="tot"><td>Por fazer</td><td>' + fmtQ(x.aFazer) + ' pçs</td></tr>';
         if (x.terminou || x.decorre) h += '<tr><td>Produzido no turno (Hydra)</td><td>' + fmtQ(x.produzido) + '</td></tr>';
         if (x.cumprimento !== null) h += '<tr><td>Cumprimento</td><td>' + Math.round(100 * x.cumprimento) + '%</td></tr>';
         h += '<tr><td>Estado calculado</td><td>' + escHtml(x.estado) + '</td></tr>';
@@ -2894,7 +2894,7 @@ $(document).ready(function () {
 
     function classeEstadoExtrato(est) { return est === 'Parcial' ? 'st-parcial' : classeStatus(est); }
 
-    // Ficha do popup: estado, 3 mosaicos (A fazer · Feito · Falta), a conta e a semana do KA
+    // Ficha do popup: estado, 3 mosaicos (Por fazer · Feito · Falta), a conta e a semana do KA
     function fichaOHFHtml(evt) {
         var x = evt.extrato, t = obterTurno(evt.turno);
         var h = '<div class="fx-cab"><div><div class="fx-t">' + escHtml(evt.title) + ' · CC ' + escHtml(evt.cc) + '</div>' +
@@ -2908,10 +2908,10 @@ $(document).ready(function () {
         if (x.terminou && falta <= 0) tile3 = '<div class="fx-tile bem"><div class="n">✔</div><div class="l">Cumprido' + (x.sobra > 0 ? ' · +' + fmtQ(x.sobra) + ' adiantado' : '') + '</div></div>';
         else tile3 = '<div class="fx-tile falta"><div class="n">' + fmtQ(falta) + '</div><div class="l">' + (x.terminou ? 'Ainda em falta' : 'Falta') + (x.decorre ? ' · Hydra ' + escHtml(hydraAte ? hydraAte.format('HH:mm') : '') : '') + '</div></div>';
         h += '<div class="fx-tiles"><div class="fx-tile"><div class="n">' + fmtQ(x.planeado) + '</div><div class="l">Planeado</div></div>' +
-             '<div class="fx-tile"><div class="n">' + fmtQ(x.aFazer) + '</div><div class="l">A fazer · início do turno</div></div>' + tile3 + '</div>';
+             '<div class="fx-tile"><div class="n">' + fmtQ(x.aFazer) + '</div><div class="l">Por fazer · início do turno</div></div>' + tile3 + '</div>';
 
         // A conta numa linha
-        var c = 'A fazer = <b>' + fmtQ(x.planeado) + '</b> planeado';
+        var c = 'Por fazer = <b>' + fmtQ(x.planeado) + '</b> planeado';
         if (x.herdado > 0) c += ' + <span class="mag">' + fmtQ(x.herdado) + '</span> herdado (' + escHtml(x.origens.map(function (o) { return o.rotulo; }).join(', ')) + ')';
         if (x.adiantado > 0) c += ' − <b style="color:#176e17">' + fmtQ(x.adiantado) + '</b> adiantado';
         h += '<div class="fx-conta">' + c + '</div>';
@@ -3004,7 +3004,7 @@ $(document).ready(function () {
         var h = '<div class="fx-cab"><div><div class="fx-t">' + escHtml(pr.ka) + ' · CC ' + escHtml(pr.cc) + '</div>' +
                 '<div class="fx-s">Por recuperar · ' + pr.origens.length + (pr.origens.length === 1 ? ' turno em falta' : ' turnos em falta') + ' · ' + escHtml(pr.area || '') + '</div></div>' +
                 '<span class="fx-pill pp-card st-porrecuperar' + (pr.emCurso ? ' em-curso' : '') + '">' + (pr.emCurso ? 'A recuperar' : 'Por recuperar') + '</span></div>';
-        h += '<div class="fx-tiles"><div class="fx-tile"><div class="n">' + fmtQ(pr.aFazer) + '</div><div class="l">A fazer · início do turno</div></div>' +
+        h += '<div class="fx-tiles"><div class="fx-tile"><div class="n">' + fmtQ(pr.aFazer) + '</div><div class="l">Por fazer · início do turno</div></div>' +
              (pr.falta > 0 ? '<div class="fx-tile falta"><div class="n">' + fmtQ(pr.falta) + '</div><div class="l">Falta' + (pr.emCurso ? ' · Hydra ' + escHtml(hydraAte ? hydraAte.format('HH:mm') : '') : '') + '</div></div>'
                            : '<div class="fx-tile bem"><div class="n">✔</div><div class="l">Recuperado</div></div>') +
              (pr.emCurso ? '<div class="fx-tile feito"><div class="n">' + fmtQ(pr.feitoAgora) + '</div><div class="l">Feitos neste turno</div></div>'
@@ -3045,7 +3045,7 @@ $(document).ready(function () {
         return '<div class="pp-card st-porrecuperar' + (pr.emCurso ? ' em-curso' : '') + ' turno-evento" data-tipo="PorRecuperar" data-id="' + escHtml(chaveCCKA(pr.cc, pr.ka)) + '" title="' + escHtml(dica) + '">' +
                '<div class="pp-top"><div class="pp-ka">' + escHtml(pr.ka) + '</div></div>' +
                '<div class="pp-porrec">' + (pr.emCurso ? 'A recuperar' : 'Por recuperar') + '</div>' +
-               '<div class="pp-q4">' + c('A fazer', fmtQ(pr.aFazer)) + c('Falta', (pr.falta > 0 ? fmtQ(pr.falta) : '✔') + ponto, pr.falta > 0 ? 'qx' : 'qok') + '</div></div>';
+               '<div class="pp-q4">' + c('Por fazer', fmtQ(pr.aFazer)) + c('Falta', (pr.falta > 0 ? fmtQ(pr.falta) : '✔') + ponto, pr.falta > 0 ? 'qx' : 'qok') + '</div></div>';
     }
 
     // Conteúdo interior do cartão
