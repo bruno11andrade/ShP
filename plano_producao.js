@@ -1095,6 +1095,9 @@ $(document).ready(function () {
                     recAgora = { antes: somaDividas(dividas), feito: P, origens: dividas.map(function (d) { return { evt: d.evt, falta: d.falta }; }) };
                 }
                 if (P > 0) credito += pagarDividas(dividas, P, rotulo, daSemana);
+                // O que ainda falta depois da produção deste turno (antes de uma linha seguinte
+                // da semana passar a contar com estas peças na previsão)
+                if (decorre && recAgora) recAgora.falta = somaDividas(dividas);
                 saldoTurnoSemPlano[g.chave + '|' + t] = credito - somaDividas(dividas, daSemana);
                 return;
             }
@@ -1162,11 +1165,14 @@ $(document).ready(function () {
         }
         if (dividas.length || recAgora) {
             var origens = recAgora ? recAgora.origens : dividas.map(function (d) { return { evt: d.evt, falta: d.falta }; });
-            var falta = somaDividas(dividas);
+            var falta = recAgora ? recAgora.falta : somaDividas(dividas);
+            // Linha seguinte do KA nesta semana que já conta com estas peças (se houver)
+            var seguinte = '';
+            origens.forEach(function (o) { if (!seguinte && o.evt.extrato.aRecuperarEm) seguinte = o.evt.extrato.aRecuperarEm; });
             porRecuperar.push({
                 cc: g.cc, ka: g.ka, area: origens[0].evt.area, dia: atual.dia, turno: atual.turno,
                 aFazer: recAgora ? recAgora.antes : falta, falta: falta,
-                emCurso: !!recAgora, feitoAgora: recAgora ? recAgora.feito : 0, origens: origens
+                emCurso: !!recAgora, feitoAgora: recAgora ? recAgora.feito : 0, origens: origens, seguinte: seguinte
             });
         }
     }
@@ -1885,7 +1891,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-12j (A fazer · início do turno, sem ritmo)');
+        console.info('Cronograma PPMS · versão 2026-12-12k (a recuperar com linha seguinte)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -3011,7 +3017,10 @@ $(document).ready(function () {
                  '<td class="n" style="color:' + (faltaDe(o) > 0 ? '#8e0e62">−' + fmtQ(faltaDe(o)) : '#176e17">✔') + '</td></tr>';
         });
         h += '<tr class="tot"><td colspan="2">Total por recuperar</td><td class="n" style="color:' + (pr.falta > 0 ? '#8e0e62">−' + fmtQ(pr.falta) : '#176e17">✔') + '</td></tr></table>';
-        h += '<div class="fx-nota">Não há nova linha deste KA nesta semana: estas peças ficam por recuperar até serem produzidas nesta semana (em qualquer turno) ou encerradas pelo planeador. Não passam para a semana seguinte.</div>';
+        h += '<div class="fx-nota">' + (pr.seguinte
+                ? 'O que faltar no fim deste turno passa para a próxima linha deste KA nesta semana (' + escHtml(pr.seguinte) + ').'
+                : 'Não há nova linha deste KA nesta semana: estas peças ficam por recuperar até serem produzidas nesta semana (em qualquer turno) ou encerradas pelo planeador.') +
+             ' Não passam para a semana seguinte.</div>';
         var evtRef = pr.origens[pr.origens.length - 1].evt;
         h += semanaKAHtml(evtRef, { aberto: true, sempre: true, destacar: pr.origens.map(function (o) { return o.evt; }) });
         return h;
