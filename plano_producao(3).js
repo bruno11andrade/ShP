@@ -391,7 +391,20 @@
     .turnos-grid thead th .dt { display: block; font-size: 20px; font-weight: 700; color: #101828; line-height: 1.1; }
     .turnos-grid thead th.hoje, .turnos-grid thead th.hoje .dt { color: #155eef !important; }
     .turnos-grid thead th.turno-col-label { color: #98a2b3; font-weight: 600; }
-    .turnos-grid th.turno-label { background: #fff !important; text-align: center !important; padding: 6px 2px !important; }
+    .turnos-grid th.turno-label { background: #fff !important; text-align: center !important; padding: 6px 2px !important; border-radius: 12px; cursor: pointer; }
+    .turnos-grid th.turno-label.turno-noite { background: #e6eaf6 !important; } .turnos-grid th.turno-label.turno-manha { background: #fff4cc !important; }
+    .turnos-grid th.turno-label.turno-tarde { background: #ffe5cc !important; } .turnos-grid th.turno-label.turno-sem { background: #f2f4f7 !important; }
+    .turnos-grid th.turno-label:hover { box-shadow: inset 0 0 0 2px rgba(21,94,239,.35); }
+    .turnos-grid th.turno-label.foco, .turnos-grid thead th.col-dia.foco { box-shadow: inset 0 0 0 2px #155eef; }
+    .turnos-grid thead th.col-dia { cursor: pointer; border-radius: 10px; } .turnos-grid thead th.col-dia:hover { background: #f5f8ff !important; }
+    .turnos-grid .foco-x { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 800; color: #155eef; }
+    .turnos-grid thead th.sub-cc { font-size: 12px !important; color: #344054; font-weight: 700; padding: 0 6px 2px !important; }
+    .turnos-grid thead th.sub-cc small { display: block; font-weight: 500; color: #98a2b3; font-size: 10.5px; }
+    .turnos-grid thead th.sub-area { font-size: 10.5px !important; text-transform: uppercase; letter-spacing: .5px; color: #98a2b3; border-bottom: 2px solid #eaecf0 !important; padding: 0 6px 2px !important; }
+    .turnos-grid td.turno-celula.maxi { height: auto; min-height: 150px; }
+    .cel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 0 6px; }
+    .c7-org { position: relative; font-size: 10.5px; font-weight: 600; color: #667085; margin-top: -1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .foco-dica { font-size: 11.5px; color: #98a2b3; margin: 2px 6px 0; }
     .turno-label .turno-simbolo { display: block; line-height: 0; margin-bottom: 4px; }
     .turno-label .turno-nome { font-size: 12.5px !important; color: #344054; }
     .turno-label .turno-horas { padding-left: 0 !important; font-size: 10.5px !important; color: #98a2b3 !important; font-weight: 500 !important; }
@@ -423,7 +436,7 @@
     .c7-n small { font-size: 11px; color: #475467; font-weight: 600; }
     .c7-n b.n-ok { color: #067647; } .c7-n b.n-mag { color: #c11574; } .c7-n b.n-amb { color: #b54708; } .c7-n b.n-mut { color: #98a2b3; }
     .c7-n .c7-de { font-size: 13px; font-weight: 700; color: #667085; margin-left: -2px; }
-    .c7-n small.l-mag, .c7-n small.l-amb { letter-spacing: .3px; font-size: 10.5px; }
+    .c7-n small.l-mag, .c7-n small.l-amb { font-size: 11px; }
     .c7-n small.l-mag { color: #c11574; font-weight: 800; } .c7-n small.l-amb { color: #b54708; font-weight: 800; } .c7-n small.l-ok { color: #067647; font-weight: 800; }
     .c7-chip { margin-left: auto; font-size: 10.5px; font-weight: 800; border-radius: 6px; padding: 0 5px; }
     .c7-chip.mag { color: #c11574; background: #fdf2fa; } .c7-chip.ok { color: #067647; background: #ecfdf3; }
@@ -1481,7 +1494,7 @@ $(document).ready(function () {
     setInterval(function () {
         if (!allEvents.length) return;
         refrescarHydra().done(function () {
-            if (currentArea && currentCC && modoTurnos()) renderShiftCalendar();
+            if (haSelecao() && modoTurnos()) renderShiftCalendar();
             agendarGraficoKA();
         });
     }, MINUTOS_ATUALIZAR_HYDRA * 60 * 1000);
@@ -1569,7 +1582,7 @@ $(document).ready(function () {
 
     function redesenharDepoisDeGravar(evtAbrir) {
         try { calcularExtrato(); } catch (errExt) { console.warn('Erro no extrato por CC + KA:', errExt); }
-        if (currentArea && currentCC && modoTurnos()) renderShiftCalendar();
+        if (haSelecao() && modoTurnos()) renderShiftCalendar();
         else { var $calG = calendarioAtual(); if ($calG) $calG.fullCalendar('refetchEvents'); }
         agendarGraficoKA();
         if (evtAbrir) abrirModalDetalhes(evtAbrir);
@@ -1722,7 +1735,7 @@ $(document).ready(function () {
             });
 
             // Atualizar o que está no ecrã
-            if (currentArea && currentCC && modoTurnos()) renderShiftCalendar();
+            if (haSelecao() && modoTurnos()) renderShiftCalendar();
 
             // 5) Gravar na lista
             var lista = Object.keys(alteracoes).map(function (k) { return alteracoes[k]; });
@@ -1992,7 +2005,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-13c (EM FALTA, validações no popup)');
+        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-13d (calendário só com Unidade/Área, foco no turno/dia)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2250,7 +2263,7 @@ $(document).ready(function () {
         renderUnidadeButtons();
         renderAreaButtons();
         renderCCButtons();
-        if (currentArea && currentCC) {
+        if (haSelecao()) {
             $('#semSelecao').hide();
             atualizarCalendario();
         } else {
@@ -2335,17 +2348,25 @@ $(document).ready(function () {
     // ================= Mostrar o calendário certo =================
 
     function modoTurnos() {
-        return areasTurnos.has(currentArea);
+        if (currentArea) return areasTurnos.has(currentArea);
+        if (currentUnidade) return areasDaUnidade().some(function (a) { return areasTurnos.has(a); });
+        return false;
+    }
+
+    // Há seleção suficiente para mostrar um calendário (Unidade, Área ou ambos; o CC é opcional)
+    function haSelecao() { return !!(currentUnidade || currentArea); }
+    function chaveCalendarioAtual() {
+        return chaveCalendario((currentUnidade || 'todas') + '_' + (currentArea || 'todas'), currentCC || 'todos');
     }
 
     function calendarioAtual() {
-        if (!currentArea || !currentCC) return null;
-        var $cal = $('#' + chaveCalendario(currentArea, currentCC));
+        if (!haSelecao()) return null;
+        var $cal = $('#' + chaveCalendarioAtual());
         return ($cal.length && $cal.data('fullCalendar')) ? $cal : null;
     }
 
     function atualizarCalendario() {
-        if (!currentCC || !currentArea) return;
+        if (!haSelecao()) return;
 
         $('.cc-button').addClass('btn-secondary').removeClass('btn-success');
         $('.cc-button').filter(function () { return $(this).attr('data-cc') === currentCC; })
@@ -2365,8 +2386,8 @@ $(document).ready(function () {
         $('#shiftCalendar').hide();
         $('#legendaProducao').show();
 
-        var key = currentArea + '|' + currentCC;
-        var divId = chaveCalendario(currentArea, currentCC);
+        var key = chaveCalendarioAtual();
+        var divId = chaveCalendarioAtual();
         var $cal = $('#' + divId);
 
         if (!initializedCalendars.has(key) || !$cal.length) {
@@ -2424,9 +2445,11 @@ $(document).ready(function () {
     function eventosFC() {
         return allEvents.filter(function (evt) {
             if (evt.tipoLista === 'OHF') return false;
-            var matchCC = String(evt.cc) === String(currentCC);
-            var matchArea = !evt.area || String(evt.area) === String(currentArea);
-            return matchCC && matchArea;
+            if (currentCC && String(evt.cc) !== String(currentCC)) return false;
+            if (evt.tipoLista === 'Producao') return registoNaSelecao(evt);
+            // Ensaios (podem não ter Área)
+            if (currentArea) return !evt.area || String(evt.area) === String(currentArea);
+            return !!evt.area && areasDaUnidade().indexOf(String(evt.area)) !== -1 && !areasTurnos.has(String(evt.area));
         });
     }
 
@@ -2464,11 +2487,11 @@ $(document).ready(function () {
     $('#calToolbar').on('click', '[data-nav]', function (e) {
         e.preventDefault();
         var nav = $(this).attr('data-nav');
-        if (!currentCC || modoTurnos()) {
+        if (!haSelecao() || modoTurnos()) {
             if (nav === 'prev') dataReferencia = dataReferencia.clone().subtract(1, 'week');
             else if (nav === 'next') dataReferencia = dataReferencia.clone().add(1, 'week');
             else dataReferencia = moment().startOf('isoWeek');
-            if (currentCC) renderShiftCalendar(); else renderToolbarResumo();
+            if (haSelecao()) renderShiftCalendar(); else renderToolbarResumo();
         } else {
             var $cal = calendarioAtual();
             if ($cal) {
@@ -2520,7 +2543,7 @@ $(document).ready(function () {
     function definirDias(seteDias) {
         mostrarFimDeSemana = seteDias;
         guardarPreferencias();
-        if (!currentCC) {
+        if (!haSelecao()) {
             renderToolbarResumo();
             return;
         }
@@ -2641,6 +2664,20 @@ $(document).ready(function () {
         return grupos;
     }
 
+    // Foco (clicar no turno ou no dia): mostra só esse turno e / ou esse dia, maximizado
+    var focoTurno = null, focoDia = null;
+
+    // O registo entra no calendário por turnos com a seleção atual (Unidade / Área / CC)?
+    function naSelecaoTurnos(evt) {
+        if (evt.tipoLista === 'OHF') return registoNaSelecao(evt);
+        if (evt.tipoLista !== 'Ensaio') return false;
+        var area = String(evt.area || '');
+        if (!areasTurnos.has(area)) return false;
+        if (currentArea && area !== String(currentArea)) return false;
+        if (!currentArea && currentUnidade && areasDaUnidade().indexOf(area) === -1) return false;
+        return !currentCC || String(evt.cc) === String(currentCC);
+    }
+
     function renderShiftCalendar() {
         var inicio = dataReferencia.clone().startOf('isoWeek');
         var nDias = mostrarFimDeSemana ? 7 : 5;
@@ -2649,22 +2686,56 @@ $(document).ready(function () {
         var fim = dias[dias.length - 1];
         var inicioStr = inicio.format('YYYY-MM-DD');
         var fimStr = fim.format('YYYY-MM-DD');
+        if (focoDia && (focoDia < inicioStr || focoDia > fimStr)) focoDia = null;
 
         var eventos = allEvents.filter(function (evt) {
             var dia = evt.diaTurno || evt.start;
-            return (evt.tipoLista === 'OHF' || evt.tipoLista === 'Ensaio')
-                && String(evt.cc) === String(currentCC)
-                && String(evt.area) === String(currentArea)
-                && dia >= inicioStr && dia <= fimStr;
+            return naSelecaoTurnos(evt) && dia >= inicioStr && dia <= fimStr;
         });
 
-        // Agrupar por dia + turno, já ordenado com a continuidade de KA entre turnos
         try { calcularExtrato(); } catch (errExt) { console.warn('Erro no extrato por CC + KA:', errExt); }
-        var mapa = agruparTurnosOrdenados(currentArea, currentCC);
-        var temSemTurno = eventos.some(function (evt) { return evt.turno === 'SemTurno'; });
 
+        // Pares Área + CC da seleção (com registos nesta semana); cada um agrupado e ordenado
+        var pares = {}, ordemPares = [];
+        allEvents.forEach(function (evt) {
+            if (!naSelecaoTurnos(evt)) return;
+            var k = evt.area + '|' + evt.cc;
+            if (!pares[k]) { pares[k] = { area: String(evt.area), cc: String(evt.cc) }; ordemPares.push(k); }
+        });
+        porRecuperar.forEach(function (pr) {
+            var k = pr.area + '|' + pr.cc;
+            if (pares[k] || !naSelecaoTurnos({ tipoLista: 'OHF', area: pr.area, cc: pr.cc, unidade: '' })) return;
+            pares[k] = { area: String(pr.area), cc: String(pr.cc) }; ordemPares.push(k);
+        });
+        ordemPares.sort();
+        var mapas = {};
+        ordemPares.forEach(function (k) { mapas[k] = agruparTurnosOrdenados(pares[k].area, pares[k].cc); });
+        var paresSemana = ordemPares.filter(function (k) {
+            return eventos.some(function (e) { return e.area + '|' + e.cc === k; }) ||
+                   porRecuperar.some(function (pr) { return pr.area + '|' + pr.cc === k && pr.dia >= inicioStr && pr.dia <= fimStr; });
+        });
+        var cartoes = function (ds, chaveT, so) {
+            var h = '';
+            (so || ordemPares).forEach(function (k) {
+                var p = pares[k];
+                porRecuperar.forEach(function (pr) {
+                    if (pr.dia === ds && pr.turno === chaveT && String(pr.cc) === p.cc && String(pr.area) === p.area) h += porRecuperarHtml(pr);
+                });
+                (mapas[k][ds + '|' + chaveT] || []).forEach(function (evt) {
+                    h += '<div class="' + classeCartao(evt) + ' turno-evento" data-tipo="' + evt.tipoLista + '" data-id="' + escHtml(evt.uid || evt.id) + '" title="Ver detalhes">' + cartaoInnerHtml(evt) + '</div>';
+                });
+            });
+            return h;
+        };
+
+        var temSemTurno = eventos.some(function (evt) { return evt.turno === 'SemTurno'; });
         var linhas = TURNOS.slice();
         if (temSemTurno) linhas.push(obterTurno('SemTurno'));
+        if (focoTurno && !linhas.some(function (t) { return t.chave === focoTurno; })) focoTurno = null;
+        var linhasVer = focoTurno ? linhas.filter(function (t) { return t.chave === focoTurno; }) : linhas;
+        var diasVer = focoDia ? dias.filter(function (d) { return d.format('YYYY-MM-DD') === focoDia; }) : dias;
+        // Dia em foco com vários CC: o dia divide-se em colunas por CC (agrupadas por Área)
+        var porCC = !!focoDia && !currentCC && paresSemana.length > 1;
 
         var hoje = moment().format('YYYY-MM-DD');
         var agoraT = turnoReal(moment());
@@ -2676,39 +2747,66 @@ $(document).ready(function () {
             vistas: false
         });
 
-        var html = '<table class="turnos-grid"><thead><tr><th class="turno-col-label">Turno</th>';
-        dias.forEach(function (d) {
+        var html = '<table class="turnos-grid"><thead><tr><th class="turno-col-label"' + (porCC ? ' rowspan="' + (currentArea ? 2 : 3) + '"' : '') + '>Turno</th>';
+        diasVer.forEach(function (d) {
             var ds = d.format('YYYY-MM-DD');
             var nd = d.clone().locale('pt').format('ddd');
-            html += '<th class="' + (ds === hoje ? 'hoje' : '') + '">' + escHtml(nd.charAt(0).toUpperCase() + nd.slice(1)) + (ds === hoje ? ' · hoje' : '') +
-                    '<span class="dt">' + escHtml(d.format('DD')) + '</span></th>';
+            html += '<th class="col-dia' + (ds === hoje ? ' hoje' : '') + (focoDia ? ' foco' : '') + '" data-dia="' + ds + '"' + (porCC ? ' colspan="' + paresSemana.length + '"' : '') +
+                    ' title="' + (focoDia ? 'Voltar à semana' : 'Ver só este dia') + '">' + escHtml(nd.charAt(0).toUpperCase() + nd.slice(1)) + (ds === hoje ? ' · hoje' : '') +
+                    (focoDia ? '<span class="foco-x">✕ semana</span>' : '') + '<span class="dt">' + escHtml(d.format('DD')) + '</span></th>';
         });
-        html += '</tr></thead><tbody>';
+        html += '</tr>';
+        if (porCC) {
+            if (!currentArea) {
+                html += '<tr>';
+                var grupos = [];
+                paresSemana.forEach(function (k) { var a = pares[k].area; if (!grupos.length || grupos[grupos.length - 1].a !== a) grupos.push({ a: a, n: 0 }); grupos[grupos.length - 1].n++; });
+                grupos.forEach(function (g) { html += '<th class="sub-area" colspan="' + g.n + '">' + escHtml(g.a) + '</th>'; });
+                html += '</tr>';
+            }
+            html += '<tr>' + paresSemana.map(function (k) { return '<th class="sub-cc">CC ' + escHtml(pares[k].cc) + '</th>'; }).join('') + '</tr>';
+        }
+        html += '</thead><tbody>';
 
-        linhas.forEach(function (t) {
+        linhasVer.forEach(function (t) {
             html += '<tr>';
-            html += '<th class="turno-label ' + t.classe + '">' + (t.simbolo ? '<span class="turno-simbolo">' + t.simbolo + '</span>' : '') +
+            html += '<th class="turno-label ' + t.classe + (focoTurno ? ' foco' : '') + '" data-turno="' + t.chave + '" title="' + (focoTurno ? 'Mostrar todos os turnos' : 'Ver só este turno') + '">' +
+                    (t.simbolo ? '<span class="turno-simbolo">' + t.simbolo + '</span>' : '') +
                     '<span class="turno-nome">' + (!t.simbolo && t.icone ? '<i class="fa ' + t.icone + ' turno-icone"></i>' : '') + escHtml(t.nome) + '</span>' +
-                    (t.horario ? '<span class="turno-horas">' + escHtml(t.horario) + '</span>' : '') + '</th>';
-            dias.forEach(function (d) {
+                    (t.horario ? '<span class="turno-horas">' + escHtml(t.horario) + '</span>' : '') + (focoTurno ? '<span class="foco-x">✕ todos</span>' : '') + '</th>';
+            diasVer.forEach(function (d) {
                 var ds = d.format('YYYY-MM-DD');
-                var lista = mapa[ds + '|' + t.chave] || [];
-                html += '<td class="turno-celula ' + t.classe + (ds === hoje ? ' hoje' : '') + (ds === agoraT.dia && t.chave === agoraT.turno ? ' agora' : '') + '">';
-                porRecuperar.forEach(function (pr) {
-                    if (pr.dia === ds && pr.turno === t.chave && String(pr.cc) === String(currentCC) && String(pr.area) === String(currentArea)) html += porRecuperarHtml(pr);
-                });
-                lista.forEach(function (evt) {
-                    html += '<div class="' + classeCartao(evt) + ' turno-evento" data-tipo="' + evt.tipoLista + '" data-id="' + escHtml(evt.uid || evt.id) + '" title="Ver detalhes">' + cartaoInnerHtml(evt) + '</div>';
-                });
-                html += '</td>';
+                var cls = 'turno-celula ' + t.classe + (ds === hoje ? ' hoje' : '') + (ds === agoraT.dia && t.chave === agoraT.turno ? ' agora' : '') + (focoTurno || focoDia ? ' maxi' : '');
+                if (porCC) {
+                    semOrigemCartao = true;
+                    paresSemana.forEach(function (k) { html += '<td class="' + cls + '">' + cartoes(ds, t.chave, [k]) + '</td>'; });
+                    semOrigemCartao = false;
+                } else {
+                    var c = cartoes(ds, t.chave);
+                    html += '<td class="' + cls + '">' + (focoDia ? '<div class="cel-grid">' + c + '</div>' : c) + '</td>';
+                }
             });
             html += '</tr>';
         });
         html += '</tbody></table>';
+        if (!focoTurno && !focoDia) html += '<div class="foco-dica">Dica: carregue num turno (à esquerda) ou num dia (em cima) para ver só esse turno ou esse dia.</div>';
 
         $('#shiftCalendar').html(html);
         ajustarKA($('#shiftCalendar'));
     }
+
+    $('#shiftCalendar').on('click', 'th.turno-label', function () {
+        var t = $(this).attr('data-turno');
+        focoTurno = focoTurno === t ? null : t;
+        renderShiftCalendar();
+        agendarGraficoKA();
+    });
+    $('#shiftCalendar').on('click', 'thead th.col-dia', function () {
+        var d = $(this).attr('data-dia');
+        focoDia = focoDia === d ? null : d;
+        renderShiftCalendar();
+        agendarGraficoKA();
+    });
 
     $('#shiftCalendar').on('click', '.turno-evento', function () {
         var id = String($(this).attr('data-id'));
@@ -2840,11 +2938,11 @@ $(document).ready(function () {
         var d = { fill: [], chips: [], dot: c.hydra && !c.produzido, de: fmtQ(c.plan) };
         var pf = Math.min(100, 100 * c.feito / base);
         if (c.produzido) {
-            if (falta > 0) { d.num = fmtQ(c.feito); d.lbl = 'EM FALTA'; d.lcls = 'l-mag'; d.fill = [{ w: pf, c: 'f-ok' }, { l: pf, w: 100 - pf, c: 'f-lack' }]; }
+            if (falta > 0) { d.num = fmtQ(c.feito); d.lbl = 'em falta'; d.lcls = 'l-mag'; d.fill = [{ w: pf, c: 'f-ok' }, { l: pf, w: 100 - pf, c: 'f-lack' }]; }
             else { d.num = '✔ ' + fmtQ(c.feito); d.cls = 'n-ok'; d.fill = [{ w: 100, c: 'f-ok' }]; }
         } else if (c.comecou) {
             d.num = fmtQ(c.feito);
-            if (falta > 0) { d.lbl = 'EM FALTA'; d.lcls = 'l-amb'; } else d.cls = 'n-ok';
+            if (falta > 0) { d.lbl = 'em falta'; d.lcls = 'l-amb'; } else d.cls = 'n-ok';
             d.fill = [{ w: pf, c: 'f-cur' }];
         } else { d.num = '0'; d.cls = 'n-mut'; d.lbl = c.st === 'preparada' ? 'preparada' : 'por fazer'; }
         if (c.feito > c.plan && c.plan > 0) d.chips.push({ t: '+' + fmtQ(c.feito - c.plan), c: 'ok', title: 'Produzido a mais' });
@@ -2854,23 +2952,23 @@ $(document).ready(function () {
     // Dados do cartão de uma linha com extrato: um número grande + o preenchimento
     function dadosCartaoExtrato(x) {
         // Produzido / planeado, com o que falta (falta = por fazer no início do turno − produzido)
-        var d = { fill: [], chips: [], dot: x.decorre || (x.terminou && !x.confirmado), de: fmtQ(x.planeado + x.herdado) };
+        var d = { fill: [], chips: [], dot: x.decorre || (x.terminou && !x.confirmado), de: fmtQ(x.planeado) };
         var base = Math.max(x.aFazer, 1);
         if (x.terminou) {
             var falta = emFaltaExtrato(x), real = feitoRealExtrato(x), pf = Math.min(100, 100 * real / base);
-            if (falta > 0) { d.num = fmtQ(real); d.lbl = 'EM FALTA'; d.lcls = 'l-mag'; d.fill = [{ w: pf, c: 'f-ok' }, { l: pf, w: 100 - pf, c: 'f-lack' }]; }
+            if (falta > 0) { d.num = fmtQ(real); d.lbl = 'em falta'; d.lcls = 'l-mag'; d.fill = [{ w: pf, c: 'f-ok' }, { l: pf, w: 100 - pf, c: 'f-lack' }]; }
             else { d.num = '✔ ' + fmtQ(real); d.cls = 'n-ok'; d.fill = [{ w: 100, c: 'f-ok' }]; }
             if (x.sobra > 0) d.chips.push({ t: '+' + fmtQ(x.sobra), c: 'ok', title: 'Produzido a mais: abate nas linhas seguintes deste KA na semana' });
         } else if (x.decorre) {
             var f2 = Math.max(0, x.aFazer - x.produzido);
             d.num = fmtQ(x.produzido);
-            if (f2 > 0) { d.lbl = 'EM FALTA'; d.lcls = 'l-amb'; } else d.cls = 'n-ok';
+            if (f2 > 0) { d.lbl = 'em falta'; d.lcls = 'l-amb'; } else d.cls = 'n-ok';
             d.fill = [{ w: Math.min(100, 100 * x.produzido / base), c: 'f-cur' }];
         } else if (x.aFazer <= 0 && x.adiantado > 0) {
             d.num = '0'; d.cls = 'n-mut'; d.lbl = 'já adiantado'; d.lcls = 'l-ok';
         } else {
             d.num = '0'; d.cls = 'n-mut';
-            d.lbl = (x.estado === 'Preparada' ? 'preparada' : 'por fazer') + (x.aFazer !== x.planeado + x.herdado ? ' ' + fmtQ(x.aFazer) : '');
+            d.lbl = x.estado === 'Preparada' ? 'preparada' : 'por fazer';
         }
                 if (!x.terminou && x.adiantado > 0) d.chips.push({ t: '−' + fmtQ(x.adiantado), c: 'ok', title: 'Já adiantado nas linhas anteriores deste KA' });
         return d;
@@ -2878,12 +2976,20 @@ $(document).ready(function () {
 
     // Cartão «calendário limpo»: KA · prioridade · bolas / número grande + etiqueta, com o
     // fundo a encher com o que já foi feito
+    // Quando o calendário mostra vários CC (sem CC escolhido): «Área · CC» (só Unidade) ou «CC» (só Área)
+    var semOrigemCartao = false;   // dia dividido por CC: a origem já está no cabeçalho da coluna
+    function origemCartao(evt) {
+        if (currentCC || semOrigemCartao || !evt || !evt.cc) return '';
+        return (!currentArea && evt.area ? evt.area + ' · ' : '') + 'CC ' + evt.cc;
+    }
+
     function cartaoC7Html(evt, d) {
         var h = '<div class="c7-fw">' + d.fill.map(function (f) {
             return '<i class="' + f.c + '" style="left:' + (f.l || 0).toFixed(1) + '%;width:' + Math.max(0, f.w).toFixed(1) + '%"></i>';
         }).join('') + '</div>';
         h += '<div class="c7-h"><span class="pp-ka">' + (evt.continuaTurnoAnterior ? '<i class="fa fa-level-up fa-rotate-90 pp-continua" title="Continua do turno anterior"></i>' : '') + escHtml(evt.title) + '</span>' +
              (temPrioridade(evt) ? '<span class="c7-prio" title="Prioridade">' + escHtml(evt.prioridade) + '</span>' : '') + bolasValidacaoHtml(evt) + '</div>';
+        if (origemCartao(evt)) h += '<div class="c7-org">' + escHtml(origemCartao(evt)) + '</div>';
         h += '<div class="c7-n"><b class="' + (d.cls || '') + '">' + d.num + '</b>' + (d.de ? '<span class="c7-de">/ ' + d.de + '</span>' : '') +
              (d.lbl ? '<small class="' + (d.lcls || '') + '">' + escHtml(d.lbl) + '</small>' : '') +
              (d.dot ? '<span class="pp-hydra-dot" title="Quantidade do Hydra · ' + escHtml(textoHydraAte()) + '"></span>' : '') +
@@ -3271,9 +3377,9 @@ $(document).ready(function () {
         var base = Math.max(pr.aFazer, 1);
         var d = pr.emCurso
             ? { fill: [{ w: Math.min(100, 100 * (pr.aFazer - pr.falta) / base), c: 'f-cur' }], chips: [], dot: true, num: fmtQ(pr.aFazer - pr.falta), de: fmtQ(pr.aFazer),
-                lbl: pr.falta > 0 ? 'EM FALTA' : 'recuperado', lcls: pr.falta > 0 ? 'l-amb' : 'l-ok' }
+                lbl: pr.falta > 0 ? 'em falta' : 'recuperado', lcls: pr.falta > 0 ? 'l-amb' : 'l-ok' }
             : { fill: [], chips: [], dot: false, num: pr.falta > 0 ? fmtQ(pr.falta) : '✔', lbl: 'por recuperar', cls: pr.falta > 0 ? 'n-mag' : 'n-ok' };
-        var falso = { title: pr.ka, tipoLista: 'PorRecuperar', prioridade: 999, area: pr.area };
+        var falso = { title: pr.ka, tipoLista: 'PorRecuperar', prioridade: 999, area: pr.area, cc: pr.cc };
         return '<div class="pp-card c7 st-porrecuperar' + (pr.emCurso ? ' em-curso' : '') + ' turno-evento" data-tipo="PorRecuperar" data-id="' + escHtml(chaveCCKA(pr.cc, pr.ka)) + '" title="' + escHtml(dica) + '">' +
                cartaoC7Html(falso, d).replace(/<div class="pp-bolas">.*?<\/div>/, '') + '</div>';
     }
@@ -3291,6 +3397,7 @@ $(document).ready(function () {
         }
         h += '</div>';
 
+        if (origemCartao(evt)) h += '<div class="c7-org" style="text-align:center">' + escHtml(origemCartao(evt)) + '</div>';
         if (evt.tipoLista === 'Ensaio') {
             h += '<div class="pp-chips">' + chipHtml('Ferramenta', evt.dispFerramenta) + chipHtml('Matéria-Prima + BIPS', evt.dispMP) + '</div>';
             h += metricasHtml([{ v: num(evt.qtdEnsaio), u: 'pçs ensaio' }]);
@@ -3519,7 +3626,7 @@ $(document).ready(function () {
     // Posição das colunas dos dias no calendário visível, relativa ao elemento $ref
     function colunasCalendario($ref, n) {
         var $ths = modoTurnos()
-            ? $('#shiftCalendar .turnos-grid thead th').slice(1)
+            ? $('#shiftCalendar .turnos-grid thead th.col-dia')
             : (calendarioAtual() ? calendarioAtual().find('.fc-head .fc-day-header:visible') : $());
         var base = $ref[0].getBoundingClientRect().left, cols = [];
         $ths.slice(0, n).each(function () {
