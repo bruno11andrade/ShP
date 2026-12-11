@@ -2008,7 +2008,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-13e (produzido repartido por ordem cronológica)');
+        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-13f (Este KA na semana = feito no turno)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -3268,12 +3268,12 @@ $(document).ready(function () {
                 if (!c.linhas.length) { h += '<span class="q m-sp" title="Produção sem plano (Hydra)"><b>' + fmtQ(c.q) + '</b><small>sem plano</small></span>'; continue; }
                 var plan = 0, feito = 0, term = true, dec = false, falta = 0, sel = false;
                 c.linhas.forEach(function (e) {
-                    var y = e.extrato; plan += y.planeado; feito += y.terminou ? feitoRealExtrato(y) : (y.decorre ? y.produzido : 0);
+                    var y = e.extrato; plan += y.planeado; feito += (y.terminou || y.decorre) ? y.produzido : 0;   // = «Feito no turno» da tabela do saldo
                     if (!y.terminou) term = false; if (y.decorre) dec = true; if (y.terminou) falta += emFaltaExtrato(y);
                     if (destacar.indexOf(e) !== -1) sel = true;
                 });
                 var cls = term ? (falta > 0 ? 'm-parc' : 'm-ok') : (dec ? 'm-cur' : 'm-fut');
-                var tit = c.linhas.map(function (e) { var y = e.extrato; return y.rotulo + ': planeado ' + fmtQ(y.planeado) + ', por fazer ' + fmtQ(y.aFazer) + (y.terminou ? ', feito ' + fmtQ(feitoRealExtrato(y)) + (y.recuperado > 0 ? ' (' + fmtQ(y.feitoProprio || 0) + ' no turno + ' + fmtQ(y.recuperado) + ' recuperado depois)' : '') : (y.decorre ? ', feito ' + fmtQ(y.produzido) : '')); }).join('\n');
+                var tit = c.linhas.map(function (e) { var y = e.extrato; return y.rotulo + ': planeado ' + fmtQ(y.planeado) + ', por fazer ' + fmtQ(y.aFazer) + ((y.terminou || y.decorre) ? ', feito no turno ' + fmtQ(y.produzido) : '') + (y.recuperado > 0 ? ' · ' + fmtQ(y.recuperado) + ' recuperado depois noutros turnos' : ''); }).join('\n');
                 h += '<span class="q ' + cls + (sel ? ' m-sel' : '') + '" title="' + escHtml(tit) + '"><b>' + fmtQ((term || dec) ? feito : 0) + '</b><small>plan. ' + fmtQ(plan) + '</small></span>';
             }
         });
