@@ -2008,7 +2008,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-13f (Este KA na semana = feito no turno)');
+        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-13g (popup: sem notas, validações no fim)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -3141,32 +3141,10 @@ $(document).ready(function () {
         linhas.push([x.terminou ? 'Falta' : 'Falta para o turno', faltaAgora > 0 ? fmtQ(faltaAgora) : '✔', faltaAgora > 0 ? '#c11574' : '#067647']);
         h += '<div class="c7-ring">' + c7AnelHtml(prog, x.aFazer, num, lbl, cor) + c7LinhasHtml(linhas) + '</div>';
 
-        // Notas curtas
-        if (comecou) {
-            var depois = x.terminou ? (x.recuperado || 0) : 0;
-            var onde = x.recuperadoEm.map(function (rr) { return rr.rotulo + ' ' + fmtQ(rr.qtd); }).join(', ');
-            if (depois > 0) h += '<div class="c7-nota ok">' + fmtQ(x.feitoProprio || 0) + ' feitas no próprio turno + ' + fmtQ(depois) + ' recuperadas depois' + (onde ? ' (' + escHtml(onde) + ')' : '') + '.</div>';
-            if (x.terminou && x.produzido > (x.feitoProprio || 0)) h += '<div class="c7-nota">Neste turno o Hydra contou ' + fmtQ(x.produzido) + ': ' + fmtQ(x.produzido - (x.feitoProprio || 0)) + ' foram para o herdado (contam na linha de onde veio).</div>';
-            if (x.terminou && x.semProducao && !depois) h += '<div class="c7-nota">Sem produção no turno.</div>';
-            if (x.terminou && !x.confirmado) h += '<div class="c7-nota">Turno terminado, a confirmar no Hydra.</div>';
-        }
-        if (x.terminou && falta > 0) {
-            var partes = [];
-            x.origens.forEach(function (o) {
-                var f = Math.min(o.falta, (o.evt && o.evt.extrato) ? o.evt.extrato.porRecuperar : 0);
-                if (f > 0) partes.push(fmtQ(f) + ' em ' + o.rotulo);
-            });
-            h += '<div class="c7-nota mag">Faltam ' + fmtQ(falta) + ' deste turno' +
-                 (x.aRecuperarEm ? ' → passam para ' + escHtml(x.aRecuperarEm) : (x.semanaFechada ? ' → ficaram por recuperar no fecho da semana' : ' → por recuperar (sem nova linha deste KA nesta semana)')) + '.' +
-                 (partes.length ? ' O herdado que ainda falta (' + escHtml(partes.join(', ')) + ') continua nessa linha.' : '') + '</div>';
-        }
-        if (x.fechadoPor && x.porRecuperar <= 0) h += '<div class="c7-nota">Dado como feito em ' + escHtml(x.fechadoPor) + ' (≥ 85%).</div>';
-        if (x.terminou && x.perdoado > 0 && x.estado === 'Produzido' && !x.fechadoPor) h += '<div class="c7-nota">Cumpriu ≥ 85%: os ' + fmtQ(x.perdoado) + ' que faltam não transitam.</div>';
-
-        h += c7ValidacoesHtml(evt);
         h += c7SemanaKAHtml(evt);
         h += semanaKAHtml(evt, { aberto: true, titulo: 'Saldo do KA turno a turno' });
         h += '<div class="fx-rodape">Status e quantidades calculados com o Hydra (fase de teste: ainda não gravados na lista). Status na lista: ' + escHtml(textoValidacao(evt.status) || '—') + '.</div>';
+        h += c7ValidacoesHtml(evt);
         return h;
     }
 
