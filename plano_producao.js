@@ -380,6 +380,134 @@
     #calendarsContainer .fc th.fc-week-number { background-color: #f8f9fa; font-size: 12px; }
     #calendarsContainer .fc-unthemed .fc-bg td.fc-today { background: transparent; box-shadow: inset 0 0 0 2px #007bff; }
     #calendarsContainer .fc-day-top.fc-today .fc-day-number { color: #007bff; font-weight: bold; }
+
+    /* =====================================================================================
+       VERSÃO DE TESTE (3) · «Calendário limpo»: cartões brancos que enchem com o feito,
+       um número por cartão, popup com anel de progresso e mini-calendário do KA
+       ===================================================================================== */
+    .turnos-grid { border-collapse: separate !important; border-spacing: 6px; background: #fff; border-radius: 14px; }
+    .turnos-grid th, .turnos-grid td { border: none !important; }
+    .turnos-grid thead th { background: #fff !important; text-align: left !important; font-weight: 600; color: #475467; font-size: 12.5px !important; padding: 2px 6px 4px !important; }
+    .turnos-grid thead th .dt { display: block; font-size: 20px; font-weight: 700; color: #101828; line-height: 1.1; }
+    .turnos-grid thead th.hoje, .turnos-grid thead th.hoje .dt { color: #155eef !important; }
+    .turnos-grid thead th.turno-col-label { color: #98a2b3; font-weight: 600; }
+    .turnos-grid th.turno-label { background: #fff !important; text-align: center !important; padding: 6px 2px !important; border-radius: 12px; cursor: pointer; }
+    .turnos-grid th.turno-label.turno-noite { background: #e6eaf6 !important; } .turnos-grid th.turno-label.turno-manha { background: #fff4cc !important; }
+    .turnos-grid th.turno-label.turno-tarde { background: #ffe5cc !important; } .turnos-grid th.turno-label.turno-sem { background: #f2f4f7 !important; }
+    .turnos-grid th.turno-label:hover { box-shadow: inset 0 0 0 2px rgba(21,94,239,.35); }
+    .turnos-grid th.turno-label.foco, .turnos-grid thead th.col-dia.foco { box-shadow: inset 0 0 0 2px #155eef; }
+    .turnos-grid thead th.col-dia { cursor: pointer; border-radius: 10px; } .turnos-grid thead th.col-dia:hover { background: #f5f8ff !important; }
+    .turnos-grid .foco-x { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 800; color: #155eef; }
+    .turnos-grid thead th.sub-cc { font-size: 12px !important; color: #344054; font-weight: 700; padding: 0 6px 2px !important; }
+    .turnos-grid thead th.sub-cc small { display: block; font-weight: 500; color: #98a2b3; font-size: 10.5px; }
+    .turnos-grid thead th.sub-area { font-size: 10.5px !important; text-transform: uppercase; letter-spacing: .5px; color: #98a2b3; border-bottom: 2px solid #eaecf0 !important; padding: 0 6px 2px !important; }
+    .turnos-grid td.turno-celula.maxi { height: auto; min-height: 150px; }
+    .cel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 0 6px; }
+    .c7-org { position: relative; font-size: 10.5px; font-weight: 600; color: #667085; margin-top: -1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .foco-dica { font-size: 11.5px; color: #98a2b3; margin: 2px 6px 0; }
+    .sem-selecao.it-passos { text-align: left; font-size: 13.5px; color: #344054; padding: 14px 20px; background: #f9fafb; border: 1px solid #eaecf0; border-left: 4px solid #155eef; }
+    .it-passos .it-tit { font-weight: 800; font-size: 14.5px; color: #101828; margin-bottom: 6px; } .it-passos .it-tit .fa { color: #155eef; margin-right: 6px; }
+    .it-passos ol { margin: 0 0 6px 18px; padding: 0; } .it-passos li { margin: 3px 0; line-height: 1.4; }
+    .it-passos .it-nota { font-size: 12px; color: #667085; }
+    /* Dia dividido por CC: Área como título + CC em cartão com contador (proposta C) */
+    .turnos-grid thead th.sub-area { border-bottom: none !important; text-transform: none; letter-spacing: 0; padding: 2px 2px 4px !important; }
+    .turnos-grid thead th.sub-area span { display: block; font-size: 18px; font-weight: 800; color: #101828; border-left: 4px solid #155eef; padding-left: 8px; line-height: 1.2; }
+    .turnos-grid thead th.sub-area small { font-size: 11.5px; color: #475467; font-weight: 600; margin-left: 6px; }
+    .turnos-grid thead th.sub-cc { padding: 0 0 4px !important; }
+    .turnos-grid thead th.sub-cc span { display: flex; justify-content: space-between; align-items: center; gap: 6px; background: #fff; border: 1.5px solid #344054; border-radius: 10px; padding: 5px 9px; }
+    .turnos-grid thead th.sub-cc b { font-size: 14px; color: #101828; white-space: nowrap; }
+    .turnos-grid thead th.sub-cc i { font-style: normal; font-size: 11px; font-weight: 800; color: #fff; background: #c11574; border-radius: 999px; padding: 0 7px; white-space: nowrap; }
+    .turnos-grid thead th.sub-cc i.ok { background: #12b76a; }
+    .turnos-grid thead th.sep-area { border-left: 2px dashed #98a2b3 !important; padding-left: 6px !important; }
+    .turno-label .turno-simbolo { display: block; line-height: 0; margin-bottom: 4px; }
+    .turno-label .turno-nome { font-size: 12.5px !important; color: #344054; }
+    .turno-label .turno-horas { padding-left: 0 !important; font-size: 10.5px !important; color: #98a2b3 !important; font-weight: 500 !important; }
+    .turnos-grid td.turno-celula { background: #f7f8fa !important; border-radius: 12px; padding: 6px !important; height: 150px; }
+    .turnos-grid td.turno-celula.hoje { background: #f0f5ff !important; }
+    .turnos-grid td.turno-celula.agora { background: #e8f0ff !important; box-shadow: inset 0 0 0 2px #84adff; }
+    /* Cartão */
+    .pp-card.c7, .pp-card.c7[class*="st-"] { background: #fff !important; border: none !important; border-left: 3px solid #98a2b3 !important; border-radius: 10px !important;
+        box-shadow: 0 1px 2px rgba(16,24,40,.10), 0 0 0 1px rgba(16,24,40,.06) !important; padding: 6px 8px 7px 9px !important; margin: 0 0 6px 0 !important; text-align: left !important; overflow: visible; }
+    #calendarsContainer .fc-day-grid-event.pp-card.c7 { margin: 4px 5px !important; }
+    .pp-card.c7:hover { box-shadow: 0 4px 10px rgba(16,24,40,.16), 0 0 0 1px rgba(16,24,40,.08) !important; }
+    .pp-card.c7.st-preparada { border-left-color: #ef6820 !important; }
+    .pp-card.c7.st-emcurso { border-left-color: #f79009 !important; box-shadow: 0 0 0 1.5px #fec84b, 0 2px 6px rgba(247,144,9,.20) !important; }
+    .pp-card.c7.st-produzido { border-left-color: #12b76a !important; }
+    .pp-card.c7.st-parcial { border-left-color: #c11574 !important; }
+    .pp-card.c7.st-interrompido { border-left-color: #f04438 !important; }
+    .pp-card.c7.st-porrecuperar { border: 1.5px dashed #e478b4 !important; border-left: 3px solid #c11574 !important; box-shadow: none !important; }
+    .pp-card.c7.st-porrecuperar.em-curso { box-shadow: 0 0 0 1.5px #fec84b !important; }
+    .c7-fw { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 0 10px 10px 0; overflow: hidden; pointer-events: none; }
+    .c7-fw i { position: absolute; top: 0; bottom: 0; }
+    .c7-fw .f-ok { background: #d1fadf; } .c7-fw .f-cur { background: #fef0c7; } .c7-fw .f-lack { background: #fce7f6; }
+    .c7-h, .c7-n { position: relative; }
+    .c7-h { display: flex; align-items: center; gap: 5px; }
+    .c7-h .pp-ka { flex: 1; min-width: 0; font-size: 12px; font-weight: 700; color: #344054; text-align: left; }
+    .c7-h .pp-bolas { margin: 0; gap: 3px; } .c7-h .pp-bola { width: 8px; height: 8px; border: none; }
+    .c7-prio { flex: none; font-size: 10px; font-weight: 800; background: #1f2937; color: #fff; border-radius: 8px; padding: 0 6px; line-height: 15px; }
+    .c7-n { display: flex; align-items: baseline; gap: 5px; margin-top: 2px; flex-wrap: wrap; }
+    .c7-n b { font-size: 21px; font-weight: 800; letter-spacing: -.5px; line-height: 1.05; color: #101828; }
+    .c7-n small { font-size: 11px; color: #475467; font-weight: 600; }
+    .c7-n b.n-ok { color: #067647; } .c7-n b.n-mag { color: #c11574; } .c7-n b.n-amb { color: #b54708; } .c7-n b.n-mut { color: #98a2b3; }
+    .c7-n .c7-de { font-size: 13px; font-weight: 700; color: #667085; margin-left: -2px; }
+    .c7-n small.l-mag, .c7-n small.l-amb { font-size: 11px; }
+    .c7-n small.l-mag { color: #c11574; font-weight: 800; } .c7-n small.l-amb { color: #b54708; font-weight: 800; } .c7-n small.l-ok { color: #067647; font-weight: 800; }
+    .c7-chip { margin-left: auto; font-size: 10.5px; font-weight: 800; border-radius: 6px; padding: 0 5px; }
+    .c7-chip.mag { color: #c11574; background: #fdf2fa; } .c7-chip.ok { color: #067647; background: #ecfdf3; }
+    .c7-sub { position: relative; font-size: 10.5px; font-weight: 700; color: #c11574; }
+    .pp-card.c7 .pp-hydra-dot { margin-left: 0; }
+    /* Legenda com o mesmo aspeto */
+    .legend-card[class*="st-"] { background: #fff !important; border: 1px solid #eaecf0 !important; border-left: 3px solid #98a2b3 !important; border-radius: 8px; }
+    .legend-card.st-preparada { border-left-color: #ef6820 !important; } .legend-card.st-emcurso { border-left-color: #f79009 !important; box-shadow: 0 0 0 1px #fec84b; }
+    .legend-card.st-produzido { border-left-color: #12b76a !important; background: linear-gradient(90deg, #d1fadf 70%, #fff 70%) !important; }
+    .legend-card.st-parcial { border-left-color: #c11574 !important; background: linear-gradient(90deg, #d1fadf 45%, #fce7f6 45%) !important; }
+    .legend-card.st-interrompido { border-left-color: #f04438 !important; }
+    .legend-card.st-porrecuperar { border: 1.5px dashed #e478b4 !important; border-left: 3px solid #c11574 !important; }
+    .legend-card.st-emcurso { background: linear-gradient(90deg, #fef0c7 40%, #fff 40%) !important; }
+    .legend-card .pp-status { background: transparent !important; }
+    /* Popup */
+    #modalDetalhes .modal-content { border-radius: 18px !important; border: none !important; box-shadow: 0 24px 48px -12px rgba(16,24,40,.28) !important; overflow: hidden; }
+    #modalDetalhes .modal-header { background: #fff !important; border-bottom: 1px solid #f2f4f7 !important; }
+    .c7-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .c7-t { font-size: 18px; font-weight: 700; color: #101828; } .c7-s { font-size: 12.5px; color: #667085; margin-top: 2px; }
+    .c7-pill { border-radius: 999px; padding: 3px 11px; font-size: 12px; font-weight: 700; white-space: nowrap; background: #f2f4f7; color: #344054; border: none !important; }
+    .c7-pill.st-emcurso { background: #fffaeb; color: #b54708; } .c7-pill.st-produzido { background: #ecfdf3; color: #067647; }
+    .c7-pill.st-parcial, .c7-pill.st-porrecuperar { background: #fdf2fa; color: #c11574; } .c7-pill.st-preparada { background: #fef6ee; color: #b93815; }
+    .c7-pill.st-interrompido { background: #fef3f2; color: #b42318; }
+    .c7-ring { display: flex; gap: 22px; align-items: center; padding: 12px 2px 4px; }
+    .c7-anel { flex: none; }
+    .c7-rows { flex: 1; font-size: 13px; }
+    .c7-rows div { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid #f2f4f7; }
+    .c7-rows div:last-child { border-bottom: none; } .c7-rows span { color: #667085; } .c7-rows b { white-space: nowrap; }
+    .c7-sec { padding: 10px 0 2px; border-top: 1px solid #f2f4f7; margin-top: 8px; }
+    .c7-sec h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: #98a2b3; font-weight: 700; }
+    .c7-vals { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: #101828; }
+    .c7-vals span { display: flex; align-items: center; gap: 6px; } .c7-vals small { color: #98a2b3; }
+    .c7-mini { display: grid; grid-template-columns: 50px repeat(7, minmax(0, 1fr)); gap: 4px; font-size: 10.5px; color: #98a2b3; text-align: center; }
+    .c7-mini .q { height: 40px; border-radius: 7px; background: #f2f4f7; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; overflow: hidden; }
+    .c7-mini .q b { font-size: 12px; font-weight: 800; } .c7-mini .q small { font-size: 9.5px; font-weight: 600; opacity: .9; white-space: nowrap; }
+    .c7-mini .q.m-ok { background: #12b76a; color: #fff; } .c7-mini .q.m-parc { background: #c11574; color: #fff; }
+    .c7-mini .q.m-cur { background: #f79009; color: #fff; } .c7-mini .q.m-fut { background: #fff; border: 1px dashed #d0d5dd; color: #475467; }
+    .c7-mini .q.m-sp { background: #d1fadf; color: #067647; } .c7-mini .q.m-sel { box-shadow: 0 0 0 2px #155eef; }
+    .c7-mini .tl { text-align: right; padding-right: 4px; line-height: 40px; white-space: nowrap; } .c7-mini .dh { font-weight: 700; }
+    .c7-nota { font-size: 12px; color: #475467; margin-top: 6px; } .c7-nota.mag { color: #c11574; font-weight: 600; } .c7-nota.ok { color: #067647; font-weight: 600; }
+
+    /* Popup (teste 3): validações editáveis no bloco «Validações»; da Preparação só fica o Guardar */
+    #ohfEdicao.c7-modo { margin-top: 4px; padding-top: 0; border-top: none; }
+    #ohfEdicao.c7-modo .modal-section-title, #ohfEdicao.c7-modo > .row { display: none !important; }
+    .c7-valsed { display: flex; flex-direction: column; gap: 7px; }
+    .c7-vl { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .c7-vl .pp-bola { width: 12px; height: 12px; border: none; flex: none; }
+    .c7-vl .pp-bola.st-planeado { background: #98a2b3; } .c7-vl .pp-bola.st-preparada { background: #ef6820; }
+    .c7-vn { width: 120px; flex: none; color: #101828; }
+    .c7-ops { display: flex; gap: 5px; flex-wrap: wrap; }
+    .c7-op { border: 1px solid #d0d5dd; background: #fff; color: #475467; border-radius: 999px; padding: 2px 11px; font-size: 12px; font-weight: 600; cursor: pointer; line-height: 1.5; }
+    .c7-op:hover { border-color: #98a2b3; }
+    .c7-op.on.ok { background: #12b76a; border-color: #12b76a; color: #fff; }
+    .c7-op.on.nok { background: #f04438; border-color: #f04438; color: #fff; }
+    .c7-op.on.pend { background: #fdb022; border-color: #fdb022; color: #4a3a00; }
+    .c7-op.on.na, .c7-op.on.s-plan { background: #475467; border-color: #475467; color: #fff; }
+    .c7-op.on.s-prep { background: #ef6820; border-color: #ef6820; color: #fff; }
 </style>
 
 <div class="main mt-1" style="font-family: Arial, sans-serif;">
@@ -415,7 +543,15 @@
                 <!-- Vista semanal por turnos (áreas da lista OHF) -->
                 <div id="shiftCalendar" style="display:none;"></div>
                 <!-- Sem Centro de Custo escolhido: o calendário fica escondido -->
-                <div id="semSelecao" class="sem-selecao" style="display:none;"><i class="fa fa-hand-pointer-o"></i> Escolha um <b>Centro de Custo</b> para ver o calendário. Em baixo, o resumo da seleção.</div>
+                <div id="semSelecao" class="sem-selecao it-passos" style="display:none;">
+                    <div class="it-tit"><i class="fa fa-list-ol"></i> Como consultar o plano de produção</div>
+                    <ol>
+                        <li>Escolha a <b>Unidade</b> e/ou a <b>Área</b>: o calendário aparece logo, com todos os Centros de Custo da seleção.</li>
+                        <li><i>(Opcional)</i> Escolha um <b>Centro de Custo</b> para ver só essa máquina.</li>
+                        <li>No calendário, carregue num <b>turno</b> (à esquerda) ou num <b>dia</b> (em cima) para o ver em grande; carregue num cartão para ver o detalhe.</li>
+                    </ol>
+                    <div class="it-nota">Por baixo do calendário fica o resumo da seleção: gráfico e tabela Planeado vs Produzido por KA.</div>
+                </div>
             </div>
 
             <div class="col-md-2" style="border-left: 1px solid #e2e8f0; padding-left: 15px; margin-top: 0;">
@@ -652,9 +788,9 @@ $(document).ready(function () {
 
     // Definição dos turnos (ordem = ordem das faixas no calendário: Noite → Manhã → Tarde)
     var TURNOS = [
-        { chave: 'Noite', nome: 'Noite', horario: '23:00 – 06:00', classe: 'turno-noite', icone: 'fa-moon-o' },
-        { chave: 'Manha', nome: 'Manhã', horario: '06:00 – 14:30', classe: 'turno-manha', icone: 'fa-sun-o' },
-        { chave: 'Tarde', nome: 'Tarde', horario: '14:30 – 23:00', classe: 'turno-tarde', icone: 'fa-adjust' }
+        { chave: 'Noite', nome: 'Noite', horario: '23:00 – 06:00', classe: 'turno-noite', icone: 'fa-moon-o', simbolo: '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4 8.4 8.4 0 1 0 20 14.6z" fill="#475467"/></svg>' },
+        { chave: 'Manha', nome: 'Manhã', horario: '06:00 – 14:30', classe: 'turno-manha', icone: 'fa-sun-o', simbolo: '<svg width="22" height="22" viewBox="0 0 24 24" stroke="#475467" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" fill="#475467"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7L7 17M17 7l1.7-1.7"/></svg>' },
+        { chave: 'Tarde', nome: 'Tarde', horario: '14:30 – 23:00', classe: 'turno-tarde', icone: 'fa-adjust', simbolo: '<svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="#475467" stroke-width="2"/><path d="M12 4a8 8 0 0 0 0 16z" fill="#475467"/></svg>' }
     ];
 
     // Alternância 5 / 7 dias (comum a todos os calendários). Começa em 5 dias (Seg–Sex).
@@ -1113,7 +1249,7 @@ $(document).ready(function () {
                     planeado: plan, herdado: herdado, adiantado: adiantado, aFazer: aFazer, produzido: prod,
                     origens: dividas.filter(daSemana).map(function (d) { return { rotulo: d.evt.extrato.rotulo, falta: d.falta, evt: d.evt }; }),
                     terminou: terminou, decorre: decorre, confirmado: confirmado, fonte: fonte, rotulo: rotulo, semProducao: semProducao,
-                    recuperado: 0, recuperadoEm: [], porRecuperar: 0, sobra: 0, perdoado: 0, cumprimento: null, aRecuperarEm: '',
+                    recuperado: 0, recuperadoEm: [], feitoProprio: 0, porRecuperar: 0, sobra: 0, perdoado: 0, cumprimento: null, aRecuperarEm: '',
                     ini: j.ini, fim: j.fim, dia: dia, turno: turno, faltaOriginal: 0
                 };
                 if (terminou) {
@@ -1121,6 +1257,9 @@ $(document).ready(function () {
                     x.cumprimento = base > 0 ? (adiantado + prod) / base : null;
                     // 1.º as faltas herdadas (mesma semana), 2.º o planeado desta linha
                     var disp = pagarDividas(dividas, credito + prod, rotulo, daSemana);
+                    // O que a produção deste turno fez para o seu próprio plano (a parte que pagou o
+                    // herdado conta na linha de onde veio, como recuperado)
+                    x.feitoProprio = Math.max(0, prod - Math.max(0, (credito + prod - disp) - credito));
                     credito = 0;
                     var faltaPropria = Math.max(0, plan - disp);
                     var sobra = Math.max(0, disp - plan);
@@ -1380,7 +1519,7 @@ $(document).ready(function () {
     setInterval(function () {
         if (!allEvents.length) return;
         refrescarHydra().done(function () {
-            if (currentArea && currentCC && modoTurnos()) renderShiftCalendar();
+            if (haSelecao() && modoTurnos()) renderShiftCalendar();
             agendarGraficoKA();
         });
     }, MINUTOS_ATUALIZAR_HYDRA * 60 * 1000);
@@ -1468,7 +1607,7 @@ $(document).ready(function () {
 
     function redesenharDepoisDeGravar(evtAbrir) {
         try { calcularExtrato(); } catch (errExt) { console.warn('Erro no extrato por CC + KA:', errExt); }
-        if (currentArea && currentCC && modoTurnos()) renderShiftCalendar();
+        if (haSelecao() && modoTurnos()) renderShiftCalendar();
         else { var $calG = calendarioAtual(); if ($calG) $calG.fullCalendar('refetchEvents'); }
         agendarGraficoKA();
         if (evtAbrir) abrirModalDetalhes(evtAbrir);
@@ -1621,7 +1760,7 @@ $(document).ready(function () {
             });
 
             // Atualizar o que está no ecrã
-            if (currentArea && currentCC && modoTurnos()) renderShiftCalendar();
+            if (haSelecao() && modoTurnos()) renderShiftCalendar();
 
             // 5) Gravar na lista
             var lista = Object.keys(alteracoes).map(function (k) { return alteracoes[k]; });
@@ -1891,7 +2030,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-12l (Por fazer)');
+        console.info('Cronograma PPMS · versão 2026-12-13i (calendário limpo)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2149,7 +2288,7 @@ $(document).ready(function () {
         renderUnidadeButtons();
         renderAreaButtons();
         renderCCButtons();
-        if (currentArea && currentCC) {
+        if (haSelecao()) {
             $('#semSelecao').hide();
             atualizarCalendario();
         } else {
@@ -2234,17 +2373,25 @@ $(document).ready(function () {
     // ================= Mostrar o calendário certo =================
 
     function modoTurnos() {
-        return areasTurnos.has(currentArea);
+        if (currentArea) return areasTurnos.has(currentArea);
+        if (currentUnidade) return areasDaUnidade().some(function (a) { return areasTurnos.has(a); });
+        return false;
+    }
+
+    // Há seleção suficiente para mostrar um calendário (Unidade, Área ou ambos; o CC é opcional)
+    function haSelecao() { return !!(currentUnidade || currentArea); }
+    function chaveCalendarioAtual() {
+        return chaveCalendario((currentUnidade || 'todas') + '_' + (currentArea || 'todas'), currentCC || 'todos');
     }
 
     function calendarioAtual() {
-        if (!currentArea || !currentCC) return null;
-        var $cal = $('#' + chaveCalendario(currentArea, currentCC));
+        if (!haSelecao()) return null;
+        var $cal = $('#' + chaveCalendarioAtual());
         return ($cal.length && $cal.data('fullCalendar')) ? $cal : null;
     }
 
     function atualizarCalendario() {
-        if (!currentCC || !currentArea) return;
+        if (!haSelecao()) return;
 
         $('.cc-button').addClass('btn-secondary').removeClass('btn-success');
         $('.cc-button').filter(function () { return $(this).attr('data-cc') === currentCC; })
@@ -2264,8 +2411,8 @@ $(document).ready(function () {
         $('#shiftCalendar').hide();
         $('#legendaProducao').show();
 
-        var key = currentArea + '|' + currentCC;
-        var divId = chaveCalendario(currentArea, currentCC);
+        var key = chaveCalendarioAtual();
+        var divId = chaveCalendarioAtual();
         var $cal = $('#' + divId);
 
         if (!initializedCalendars.has(key) || !$cal.length) {
@@ -2323,9 +2470,11 @@ $(document).ready(function () {
     function eventosFC() {
         return allEvents.filter(function (evt) {
             if (evt.tipoLista === 'OHF') return false;
-            var matchCC = String(evt.cc) === String(currentCC);
-            var matchArea = !evt.area || String(evt.area) === String(currentArea);
-            return matchCC && matchArea;
+            if (currentCC && String(evt.cc) !== String(currentCC)) return false;
+            if (evt.tipoLista === 'Producao') return registoNaSelecao(evt);
+            // Ensaios (podem não ter Área)
+            if (currentArea) return !evt.area || String(evt.area) === String(currentArea);
+            return !!evt.area && areasDaUnidade().indexOf(String(evt.area)) !== -1 && !areasTurnos.has(String(evt.area));
         });
     }
 
@@ -2363,11 +2512,11 @@ $(document).ready(function () {
     $('#calToolbar').on('click', '[data-nav]', function (e) {
         e.preventDefault();
         var nav = $(this).attr('data-nav');
-        if (!currentCC || modoTurnos()) {
+        if (!haSelecao() || modoTurnos()) {
             if (nav === 'prev') dataReferencia = dataReferencia.clone().subtract(1, 'week');
             else if (nav === 'next') dataReferencia = dataReferencia.clone().add(1, 'week');
             else dataReferencia = moment().startOf('isoWeek');
-            if (currentCC) renderShiftCalendar(); else renderToolbarResumo();
+            if (haSelecao()) renderShiftCalendar(); else renderToolbarResumo();
         } else {
             var $cal = calendarioAtual();
             if ($cal) {
@@ -2419,7 +2568,7 @@ $(document).ready(function () {
     function definirDias(seteDias) {
         mostrarFimDeSemana = seteDias;
         guardarPreferencias();
-        if (!currentCC) {
+        if (!haSelecao()) {
             renderToolbarResumo();
             return;
         }
@@ -2540,6 +2689,20 @@ $(document).ready(function () {
         return grupos;
     }
 
+    // Foco (clicar no turno ou no dia): mostra só esse turno e / ou esse dia, maximizado
+    var focoTurno = null, focoDia = null;
+
+    // O registo entra no calendário por turnos com a seleção atual (Unidade / Área / CC)?
+    function naSelecaoTurnos(evt) {
+        if (evt.tipoLista === 'OHF') return registoNaSelecao(evt);
+        if (evt.tipoLista !== 'Ensaio') return false;
+        var area = String(evt.area || '');
+        if (!areasTurnos.has(area)) return false;
+        if (currentArea && area !== String(currentArea)) return false;
+        if (!currentArea && currentUnidade && areasDaUnidade().indexOf(area) === -1) return false;
+        return !currentCC || String(evt.cc) === String(currentCC);
+    }
+
     function renderShiftCalendar() {
         var inicio = dataReferencia.clone().startOf('isoWeek');
         var nDias = mostrarFimDeSemana ? 7 : 5;
@@ -2548,24 +2711,59 @@ $(document).ready(function () {
         var fim = dias[dias.length - 1];
         var inicioStr = inicio.format('YYYY-MM-DD');
         var fimStr = fim.format('YYYY-MM-DD');
+        if (focoDia && (focoDia < inicioStr || focoDia > fimStr)) focoDia = null;
 
         var eventos = allEvents.filter(function (evt) {
             var dia = evt.diaTurno || evt.start;
-            return (evt.tipoLista === 'OHF' || evt.tipoLista === 'Ensaio')
-                && String(evt.cc) === String(currentCC)
-                && String(evt.area) === String(currentArea)
-                && dia >= inicioStr && dia <= fimStr;
+            return naSelecaoTurnos(evt) && dia >= inicioStr && dia <= fimStr;
         });
 
-        // Agrupar por dia + turno, já ordenado com a continuidade de KA entre turnos
         try { calcularExtrato(); } catch (errExt) { console.warn('Erro no extrato por CC + KA:', errExt); }
-        var mapa = agruparTurnosOrdenados(currentArea, currentCC);
-        var temSemTurno = eventos.some(function (evt) { return evt.turno === 'SemTurno'; });
 
+        // Pares Área + CC da seleção (com registos nesta semana); cada um agrupado e ordenado
+        var pares = {}, ordemPares = [];
+        allEvents.forEach(function (evt) {
+            if (!naSelecaoTurnos(evt)) return;
+            var k = evt.area + '|' + evt.cc;
+            if (!pares[k]) { pares[k] = { area: String(evt.area), cc: String(evt.cc) }; ordemPares.push(k); }
+        });
+        porRecuperar.forEach(function (pr) {
+            var k = pr.area + '|' + pr.cc;
+            if (pares[k] || !naSelecaoTurnos({ tipoLista: 'OHF', area: pr.area, cc: pr.cc, unidade: '' })) return;
+            pares[k] = { area: String(pr.area), cc: String(pr.cc) }; ordemPares.push(k);
+        });
+        ordemPares.sort();
+        var mapas = {};
+        ordemPares.forEach(function (k) { mapas[k] = agruparTurnosOrdenados(pares[k].area, pares[k].cc); });
+        var paresSemana = ordemPares.filter(function (k) {
+            return eventos.some(function (e) { return e.area + '|' + e.cc === k; }) ||
+                   porRecuperar.some(function (pr) { return pr.area + '|' + pr.cc === k && pr.dia >= inicioStr && pr.dia <= fimStr; });
+        });
+        var cartoes = function (ds, chaveT, so) {
+            var h = '';
+            (so || ordemPares).forEach(function (k) {
+                var p = pares[k];
+                porRecuperar.forEach(function (pr) {
+                    if (pr.dia === ds && pr.turno === chaveT && String(pr.cc) === p.cc && String(pr.area) === p.area) h += porRecuperarHtml(pr);
+                });
+                (mapas[k][ds + '|' + chaveT] || []).forEach(function (evt) {
+                    h += '<div class="' + classeCartao(evt) + ' turno-evento" data-tipo="' + evt.tipoLista + '" data-id="' + escHtml(evt.uid || evt.id) + '" title="Ver detalhes">' + cartaoInnerHtml(evt) + '</div>';
+                });
+            });
+            return h;
+        };
+
+        var temSemTurno = eventos.some(function (evt) { return evt.turno === 'SemTurno'; });
         var linhas = TURNOS.slice();
         if (temSemTurno) linhas.push(obterTurno('SemTurno'));
+        if (focoTurno && !linhas.some(function (t) { return t.chave === focoTurno; })) focoTurno = null;
+        var linhasVer = focoTurno ? linhas.filter(function (t) { return t.chave === focoTurno; }) : linhas;
+        var diasVer = focoDia ? dias.filter(function (d) { return d.format('YYYY-MM-DD') === focoDia; }) : dias;
+        // Dia em foco com vários CC: o dia divide-se em colunas por CC (agrupadas por Área)
+        var porCC = !!focoDia && !currentCC && paresSemana.length > 1;
 
         var hoje = moment().format('YYYY-MM-DD');
+        var agoraT = turnoReal(moment());
 
         renderToolbar({
             titulo: tituloSemana(inicio, fim),
@@ -2574,37 +2772,69 @@ $(document).ready(function () {
             vistas: false
         });
 
-        var html = '<table class="turnos-grid"><thead><tr><th class="turno-col-label">Turno</th>';
-        dias.forEach(function (d) {
+        var html = '<table class="turnos-grid"><thead><tr><th class="turno-col-label"' + (porCC ? ' rowspan="' + (currentArea ? 2 : 3) + '"' : '') + '>Turno</th>';
+        diasVer.forEach(function (d) {
             var ds = d.format('YYYY-MM-DD');
-            html += '<th class="' + (ds === hoje ? 'hoje' : '') + '">' + escHtml(d.clone().locale('pt').format('ddd DD/MM')) + '</th>';
+            var nd = d.clone().locale('pt').format('ddd');
+            html += '<th class="col-dia' + (ds === hoje ? ' hoje' : '') + (focoDia ? ' foco' : '') + '" data-dia="' + ds + '"' + (porCC ? ' colspan="' + paresSemana.length + '"' : '') +
+                    ' title="' + (focoDia ? 'Voltar à semana' : 'Ver só este dia') + '">' + escHtml(nd.charAt(0).toUpperCase() + nd.slice(1)) + (ds === hoje ? ' · hoje' : '') +
+                    (focoDia ? '<span class="foco-x">✕ semana</span>' : '') + '<span class="dt">' + escHtml(d.format('DD')) + '</span></th>';
         });
-        html += '</tr></thead><tbody>';
+        html += '</tr>';
+        if (porCC) {
+            if (!currentArea) {
+                html += '<tr>';
+                var grupos = [];
+                paresSemana.forEach(function (k) { var a = pares[k].area; if (!grupos.length || grupos[grupos.length - 1].a !== a) grupos.push({ a: a, n: 0 }); grupos[grupos.length - 1].n++; });
+                grupos.forEach(function (g, gi) { html += '<th class="sub-area' + (gi ? ' sep-area' : '') + '" colspan="' + g.n + '"><span>' + escHtml(g.a) + '<small>' + g.n + ' CC</small></span></th>'; });
+                html += '</tr>';
+            }
+            html += '<tr>' + paresSemana.map(function (k, i) {
+                var sep = !currentArea && i > 0 && pares[paresSemana[i - 1]].area !== pares[k].area;
+                return '<th class="sub-cc' + (sep ? ' sep-area' : '') + '"><span><b>CC ' + escHtml(pares[k].cc) + '</b></span></th>';
+            }).join('') + '</tr>';
+        }
+        html += '</thead><tbody>';
 
-        linhas.forEach(function (t) {
+        linhasVer.forEach(function (t) {
             html += '<tr>';
-            html += '<th class="turno-label ' + t.classe + '"><span class="turno-nome">' +
-                    (t.icone ? '<i class="fa ' + t.icone + ' turno-icone"></i>' : '') + escHtml(t.nome) + '</span>' +
-                    (t.horario ? '<span class="turno-horas">' + escHtml(t.horario) + '</span>' : '') + '</th>';
-            dias.forEach(function (d) {
+            html += '<th class="turno-label ' + t.classe + (focoTurno ? ' foco' : '') + '" data-turno="' + t.chave + '" title="' + (focoTurno ? 'Mostrar todos os turnos' : 'Ver só este turno') + '">' +
+                    (t.simbolo ? '<span class="turno-simbolo">' + t.simbolo + '</span>' : '') +
+                    '<span class="turno-nome">' + (!t.simbolo && t.icone ? '<i class="fa ' + t.icone + ' turno-icone"></i>' : '') + escHtml(t.nome) + '</span>' +
+                    (t.horario ? '<span class="turno-horas">' + escHtml(t.horario) + '</span>' : '') + (focoTurno ? '<span class="foco-x">✕ todos</span>' : '') + '</th>';
+            diasVer.forEach(function (d) {
                 var ds = d.format('YYYY-MM-DD');
-                var lista = mapa[ds + '|' + t.chave] || [];
-                html += '<td class="turno-celula ' + t.classe + (ds === hoje ? ' hoje' : '') + '">';
-                porRecuperar.forEach(function (pr) {
-                    if (pr.dia === ds && pr.turno === t.chave && String(pr.cc) === String(currentCC) && String(pr.area) === String(currentArea)) html += porRecuperarHtml(pr);
-                });
-                lista.forEach(function (evt) {
-                    html += '<div class="' + classeCartao(evt) + ' turno-evento" data-tipo="' + evt.tipoLista + '" data-id="' + escHtml(evt.uid || evt.id) + '" title="Ver detalhes">' + cartaoInnerHtml(evt) + '</div>';
-                });
-                html += '</td>';
+                var cls = 'turno-celula ' + t.classe + (ds === hoje ? ' hoje' : '') + (ds === agoraT.dia && t.chave === agoraT.turno ? ' agora' : '') + (focoTurno || focoDia ? ' maxi' : '');
+                if (porCC) {
+                    semOrigemCartao = true;
+                    paresSemana.forEach(function (k) { html += '<td class="' + cls + '">' + cartoes(ds, t.chave, [k]) + '</td>'; });
+                    semOrigemCartao = false;
+                } else {
+                    var c = cartoes(ds, t.chave);
+                    html += '<td class="' + cls + '">' + (focoDia ? '<div class="cel-grid">' + c + '</div>' : c) + '</td>';
+                }
             });
             html += '</tr>';
         });
         html += '</tbody></table>';
+        if (!focoTurno && !focoDia) html += '<div class="foco-dica">Dica: carregue num turno (à esquerda) ou num dia (em cima) para ver só esse turno ou esse dia.</div>';
 
         $('#shiftCalendar').html(html);
         ajustarKA($('#shiftCalendar'));
     }
+
+    $('#shiftCalendar').on('click', 'th.turno-label', function () {
+        var t = $(this).attr('data-turno');
+        focoTurno = focoTurno === t ? null : t;
+        renderShiftCalendar();
+        agendarGraficoKA();
+    });
+    $('#shiftCalendar').on('click', 'thead th.col-dia', function () {
+        var d = $(this).attr('data-dia');
+        focoDia = focoDia === d ? null : d;
+        renderShiftCalendar();
+        agendarGraficoKA();
+    });
 
     $('#shiftCalendar').on('click', '.turno-evento', function () {
         var id = String($(this).attr('data-id'));
@@ -2710,7 +2940,8 @@ $(document).ready(function () {
     function classeCartao(evt) {
         var st = evt.tipoLista === 'Ensaio' ? 'st-ensaio' : classeStatus(evt.extrato ? evt.extrato.estado : evt.status);
         if (evt.extrato && evt.extrato.estado === 'Parcial') st = 'st-parcial';
-        return 'pp-card ' + st + (temPrioridade(evt) ? ' com-prio' : '');
+        var c7 = evt.tipoLista === 'Producao' || (evt.tipoLista === 'OHF' && evt.extrato);
+        return 'pp-card ' + st + (c7 ? ' c7' : (temPrioridade(evt) ? ' com-prio' : ''));
     }
 
     function fmtQ(v) { return Math.round(v).toLocaleString('pt-PT'); }
@@ -2731,30 +2962,79 @@ $(document).ready(function () {
 
     // Cartão K2 de uma ordem OPA/OPT: barra feito / por fazer e números
     function producaoCartaoHtml(evt) {
-        var c = contaProducao(evt), total = Math.max(c.plan, c.feito, 1);
-        var pc = function (v) { return (100 * v / total).toFixed(1) + '%'; };
-        var falta = Math.max(0, c.plan - c.feito);
-        var h = '<div class="pp-seg">' + (c.feito ? '<i class="sf" style="width:' + pc(c.feito) + '"></i>' : '') +
-                (falta ? '<i class="' + (c.produzido ? 'sh' : 'sr') + '" style="width:' + pc(falta) + '"></i>' : '') + '</div>';
-        var ponto = (c.hydra && !c.produzido) ? '<span class="pp-hydra-dot" title="Quantidade do Hydra · ' + escHtml(textoHydraAte()) + '"></span>' : '';
-        return h + tresNumerosHtml(fmtQ(c.plan), fmtQ(c.plan), falta > 0 ? fmtQ(falta) : '✔', ponto, falta > 0 ? 'qx' : 'qok');
+        var c = contaProducao(evt), falta = Math.max(0, c.plan - c.feito), base = Math.max(c.plan, 1);
+        var d = { fill: [], chips: [], dot: c.hydra && !c.produzido, de: fmtQ(c.plan) };
+        var pf = Math.min(100, 100 * c.feito / base);
+        if (c.produzido) {
+            if (falta > 0) { d.num = fmtQ(c.feito); d.lbl = 'em falta'; d.lcls = 'l-mag'; d.fill = [{ w: pf, c: 'f-ok' }, { l: pf, w: 100 - pf, c: 'f-lack' }]; }
+            else { d.num = '✔ ' + fmtQ(c.feito); d.cls = 'n-ok'; d.fill = [{ w: 100, c: 'f-ok' }]; }
+        } else if (c.comecou) {
+            d.num = fmtQ(c.feito);
+            if (falta > 0) { d.lbl = 'em falta'; d.lcls = 'l-amb'; } else d.cls = 'n-ok';
+            d.fill = [{ w: pf, c: 'f-cur' }];
+        } else { d.num = '0'; d.cls = 'n-mut'; d.lbl = c.st === 'preparada' ? 'preparada' : 'por fazer'; }
+        return cartaoC7Html(evt, d);
+    }
+
+    // Dados do cartão de uma linha com extrato: um número grande + o preenchimento
+    function dadosCartaoExtrato(x) {
+        // Produzido / planeado, com o que falta (falta = por fazer no início do turno − produzido)
+        var d = { fill: [], chips: [], dot: x.decorre || (x.terminou && !x.confirmado), de: fmtQ(x.planeado) };
+        var base = Math.max(x.aFazer, 1);
+        if (x.terminou) {
+            var falta = emFaltaExtrato(x), real = feitoRealExtrato(x), pf = Math.min(100, 100 * real / Math.max(x.planeado, 1));
+            if (falta > 0) { d.num = fmtQ(real); d.lbl = 'em falta'; d.lcls = 'l-mag'; d.fill = [{ w: pf, c: 'f-ok' }, { l: pf, w: 100 - pf, c: 'f-lack' }]; }
+            else { d.num = '✔ ' + fmtQ(real); d.cls = 'n-ok'; d.fill = [{ w: 100, c: 'f-ok' }]; }
+        } else if (x.decorre) {
+            var f2 = Math.max(0, x.aFazer - x.produzido);
+            d.num = fmtQ(x.produzido);
+            if (f2 > 0) { d.lbl = 'em falta'; d.lcls = 'l-amb'; } else d.cls = 'n-ok';
+            d.fill = [{ w: Math.min(100, 100 * x.produzido / base), c: 'f-cur' }];
+        } else if (x.aFazer <= 0 && x.adiantado > 0) {
+            d.num = '0'; d.cls = 'n-mut'; d.lbl = 'já adiantado'; d.lcls = 'l-ok';
+        } else {
+            d.num = '0'; d.cls = 'n-mut';
+            d.lbl = x.estado === 'Preparada' ? 'preparada' : 'por fazer';
+        }
+                return d;
+    }
+
+    // Cartão «calendário limpo»: KA · prioridade · bolas / número grande + etiqueta, com o
+    // fundo a encher com o que já foi feito
+    // Quando o calendário mostra vários CC (sem CC escolhido): «Área · CC» (só Unidade) ou «CC» (só Área)
+    var semOrigemCartao = false;   // dia dividido por CC: a origem já está no cabeçalho da coluna
+    function origemCartao(evt) {
+        if (currentCC || semOrigemCartao || !evt || !evt.cc) return '';
+        return (!currentArea && evt.area ? evt.area + ' · ' : '') + 'CC ' + evt.cc;
+    }
+
+    function cartaoC7Html(evt, d) {
+        var h = '<div class="c7-fw">' + d.fill.map(function (f) {
+            return '<i class="' + f.c + '" style="left:' + (f.l || 0).toFixed(1) + '%;width:' + Math.max(0, f.w).toFixed(1) + '%"></i>';
+        }).join('') + '</div>';
+        h += '<div class="c7-h"><span class="pp-ka">' + (evt.continuaTurnoAnterior ? '<i class="fa fa-level-up fa-rotate-90 pp-continua" title="Continua do turno anterior"></i>' : '') + escHtml(evt.title) + '</span>' +
+             (temPrioridade(evt) ? '<span class="c7-prio" title="Prioridade">' + escHtml(evt.prioridade) + '</span>' : '') + bolasValidacaoHtml(evt) + '</div>';
+        if (origemCartao(evt)) h += '<div class="c7-org">' + escHtml(origemCartao(evt)) + '</div>';
+        h += '<div class="c7-n"><b class="' + (d.cls || '') + '">' + d.num + '</b>' + (d.de ? '<span class="c7-de">/ ' + d.de + '</span>' : '') +
+             (d.lbl ? '<small class="' + (d.lcls || '') + '">' + escHtml(d.lbl) + '</small>' : '') +
+             (d.dot ? '<span class="pp-hydra-dot" title="Quantidade do Hydra · ' + escHtml(textoHydraAte()) + '"></span>' : '') +
+             d.chips.map(function (c) { return '<span class="c7-chip ' + c.c + '" title="' + escHtml(c.title || '') + '">' + c.t + '</span>'; }).join('') + '</div>';
+        return h;
     }
 
     // Ficha do popup de uma ordem OPA/OPT
     function fichaProducaoHtml(evt) {
         var c = contaProducao(evt);
         var est = textoValidacao(evt.status) || 'Planeado';
-        var h = '<div class="fx-cab"><div><div class="fx-t">' + escHtml(evt.title) + ' · CC ' + escHtml(evt.cc) + '</div>' +
-                '<div class="fx-s">Planeado para ' + escHtml(moment(evt.dataOriginal).locale('pt').format('ddd DD/MM')) +
-                (temPrioridade(evt) ? ' · prioridade ' + escHtml(evt.prioridade) : '') + ' · ' + escHtml(evt.area || '') + '</div></div>' +
-                '<span class="fx-pill pp-card ' + classeStatus(est) + '">' + escHtml(est) + '</span></div>';
-        var falta = Math.max(0, c.plan - c.feito), tile3;
-        if (c.feito > c.plan && c.plan > 0) tile3 = '<div class="fx-tile bem"><div class="n">+' + fmtQ(c.feito - c.plan) + '</div><div class="l">A mais</div></div>';
-        else if (c.produzido && falta === 0) tile3 = '<div class="fx-tile bem"><div class="n">✔</div><div class="l">Cumprido</div></div>';
-        else tile3 = '<div class="fx-tile falta"><div class="n">' + fmtQ(falta) + '</div><div class="l">' + (c.produzido ? 'Ficou por fazer' : 'Falta') + '</div></div>';
-        h += '<div class="fx-tiles"><div class="fx-tile"><div class="n">' + fmtQ(c.plan) + '</div><div class="l">Planeado</div></div>' +
-             '<div class="fx-tile"><div class="n">' + fmtQ(c.plan) + '</div><div class="l">Por fazer · início do turno</div></div>' + tile3 + '</div>';
-        h += '<div class="fx-nota ok">' + (c.temFeito ? 'Feito ' + fmtQ(c.feito) + (c.hydra ? ' (Hydra ' + escHtml(hydraAte ? hydraAte.format('HH:mm') : '') + ')' : ' (lista)') : 'Ainda sem produção.') + '</div>';
+        var sub = 'Planeado para ' + moment(evt.dataOriginal).locale('pt').format('ddd DD/MM') + (temPrioridade(evt) ? ' · prioridade ' + evt.prioridade : '') + ' · CC ' + evt.cc + ' · ' + (evt.area || '');
+        var h = c7CabHtml(evt.title, sub, est, classeStatus(est));
+        var falta = Math.max(0, c.plan - c.feito), nTxt, lbl, cor = '#12b76a';
+        nTxt = (c.produzido && falta <= 0 ? '✔ ' : '') + fmtQ(c.temFeito ? c.feito : 0); lbl = 'produzido';
+        if (c.produzido) { if (falta > 0) cor = '#c11574'; } else if (c.comecou) cor = '#f79009';
+        var linhas = [['Planeado', fmtQ(c.plan)], ['Por fazer · início do turno', fmtQ(c.plan)],
+                      ['Produzido' + (c.hydra ? ' · Hydra ' + escHtml(horaHydra()) : (c.temFeito ? ' · lista' : '')), c.temFeito ? fmtQ(c.feito) : '—', '#067647'],
+                      ['Falta', falta > 0 ? fmtQ(falta) : '✔', falta > 0 ? '#c11574' : '#067647']];
+        h += '<div class="c7-ring">' + c7AnelHtml(c.feito, c.plan, nTxt, lbl, cor) + c7LinhasHtml(linhas) + '</div>';
         var diaProd = diaRealOHF(evt);
         var det = [];
         if (c.comecou && diaProd) det.push('Dia de produção: <b>' + escHtml(moment(diaProd, 'YYYY-MM-DD').locale('pt').format('ddd DD/MM')) + '</b>');
@@ -2762,8 +3042,9 @@ $(document).ready(function () {
         if (num(evt.mpNecessaria)) det.push('MP necessária: <b>' + num(evt.mpNecessaria) + ' kg</b>');
         if (num(evt.qtdMinima)) det.push('Qtd mínima: <b>' + num(evt.qtdMinima) + ' pçs</b>');
         if (num(evt.mpMinima)) det.push('MP mínima: <b>' + num(evt.mpMinima) + ' kg</b>');
-        if (det.length) h += '<div class="fx-conta">' + det.join(' · ') + '</div>';
-        if (c.hydra && !c.produzido) h += '<div class="fx-nota rit">Quantidade provisória do Hydra (' + escHtml(textoHydraAte()) + ').</div>';
+        if (det.length) h += '<div class="c7-nota">' + det.join(' · ') + '</div>';
+        if (c.hydra && !c.produzido) h += '<div class="c7-nota">Quantidade provisória do Hydra (' + escHtml(textoHydraAte()) + ').</div>';
+        h += c7ValidacoesHtml(evt);
         return h;
     }
 
@@ -2798,8 +3079,10 @@ $(document).ready(function () {
 
     // Feito real de uma linha: o que fez no próprio turno + o que foi recuperado depois
     function feitoRealExtrato(x) {
+        // Repartido por ordem cronológica: o que o turno fez para o seu plano + o que foi
+        // recuperado depois para a falta desta linha (o que pagou herdado conta na linha de origem)
         if (!x.terminou) return x.produzido;
-        return x.produzido + Math.max(0, x.aFazer - x.produzido - emFaltaComHerdado(x) - (x.perdoado || 0));
+        return (x.feitoProprio || 0) + (x.recuperado || 0);
     }
 
     // Três números do cartão: Planeado · Por fazer (em cima) e Falta (em baixo, pintada)
@@ -2833,41 +3116,7 @@ $(document).ready(function () {
 
     // Cartão K2: KA · bolas · barra segmentada · números (esquerda: feito / por fazer; direita: o saldo)
     function extratoCartaoHtml(evt) {
-        var x = evt.extrato, g = segmentosExtrato(x);
-        var pc = function (v) { return (100 * v / g.total).toFixed(1) + '%'; };
-        var h = '<div class="pp-seg">' +
-                (g.feito ? '<i class="sf" style="width:' + pc(g.feito) + '"></i>' : '') +
-                (g.rec ? '<i class="sc" style="width:' + pc(g.rec) + '" title="Recuperado noutro turno"></i>' : '') +
-                (g.herd ? '<i class="sh" style="width:' + pc(g.herd) + '"></i>' : '') +
-                (g.resto ? '<i class="sr" style="width:' + pc(g.resto) + '"></i>' : '');
-        h += '</div>';
-
-        var ponto = (x.decorre || (x.terminou && !x.confirmado))
-            ? '<span class="pp-hydra-dot" title="' + escHtml((x.decorre ? 'Turno a decorrer' : 'Turno terminado, ainda não fechado (Closed) no Hydra') + ' · ' + textoHydraAte()) + '"></span>' : '';
-        var faltaQ = emFaltaExtrato(x);
-        h += tresNumerosHtml(fmtQ(x.planeado), fmtQ(x.aFazer), faltaQ > 0 ? fmtQ(faltaQ) : '✔', ponto, faltaQ > 0 ? 'qx' : 'qok');
-        return h;
-        var dir = '';
-
-        var tRec = x.recuperadoEm.map(function (r) { return r.rotulo + ': ' + fmtQ(r.qtd); }).join('\n');
-        if (x.terminou) {
-            if (x.porRecuperar > 0) {
-                var tFalta = (x.aRecuperarEm ? 'Passa para ' + x.aRecuperarEm : 'Sem nova linha deste KA nesta semana: por recuperar (não passa para a semana seguinte)') +
-                             (faltaQ > x.porRecuperar ? '\n' + fmtQ(x.porRecuperar) + ' deste turno + ' + fmtQ(faltaQ - x.porRecuperar) + ' herdados ainda em falta' : '');
-                dir = '<span class="mag" title="' + escHtml(tFalta) + '">−' + fmtQ(faltaQ) + (x.aRecuperarEm ? ' → ' + escHtml(rotuloCurto(x.aRecuperarEm)) : ' por recuperar') + '</span>';
-            }
-            else if (x.sobra > 0) dir = '<span class="ok" title="Produzido a mais: abate nas linhas seguintes deste KA na semana">+' + fmtQ(x.sobra) + ' adiantado</span>';
-            else if (x.recuperado > 0) dir = '<span class="ok" title="' + escHtml(tRec) + '">✔ ' + fmtQ(x.recuperado) + ' recuperado</span>';
-            else if (x.perdoado > 0) dir = '<span title="Cumpriu ≥ 85%: a diferença não transita">fechado a ' + Math.round(100 * x.cumprimento) + '%</span>';
-        } else if (x.herdado > 0) {
-            dir = '<span class="mag" title="' + escHtml('Herdado de:\n' + x.origens.map(function (o) { return o.rotulo + ': ' + fmtQ(o.falta); }).join('\n')) + '">inclui +' + fmtQ(x.herdado) + ' herdado</span>';
-        } else if (x.adiantado > 0) {
-            dir = '<span class="ok" title="Produzido a mais nas linhas anteriores deste KA">−' + fmtQ(x.adiantado) + ' já adiantado</span>';
-        }
-        // 2.ª etiqueta quando há as duas coisas (falta que transita e já recuperado)
-        if (x.terminou && x.porRecuperar > 0 && x.recuperado > 0) dir += '<span class="ok" style="display:block" title="' + escHtml(tRec) + '">' + fmtQ(x.recuperado) + ' recuperado</span>';
-        if (dir) h += '<div class="pp-nums"><span class="dir">' + dir + '</span></div>';
-        return h;
+        return cartaoC7Html(evt, dadosCartaoExtrato(evt.extrato));
     }
 
     // Popup: a conta do extrato desta linha
@@ -2897,49 +3146,141 @@ $(document).ready(function () {
     // Ficha do popup: estado, 3 mosaicos (Por fazer · Feito · Falta), a conta e a semana do KA
     function fichaOHFHtml(evt) {
         var x = evt.extrato, t = obterTurno(evt.turno);
-        var h = '<div class="fx-cab"><div><div class="fx-t">' + escHtml(evt.title) + ' · CC ' + escHtml(evt.cc) + '</div>' +
-                '<div class="fx-s">' + escHtml(moment(x.dia, 'YYYY-MM-DD').locale('pt').format('ddd DD/MM')) + ' · ' + escHtml(t.nome) + (t.horario ? ' ' + escHtml(t.horario) : '') +
-                (temPrioridade(evt) ? ' · prioridade ' + escHtml(evt.prioridade) : '') + ' · ' + escHtml(evt.area || '') + '</div></div>' +
-                '<span class="fx-pill pp-card ' + classeEstadoExtrato(x.estado) + '">' + escHtml(x.estado) + '</span></div>';
+        var sub = moment(x.dia, 'YYYY-MM-DD').locale('pt').format('ddd DD/MM') + ' · ' + t.nome + (t.horario ? ' ' + t.horario : '') +
+                  (temPrioridade(evt) ? ' · prioridade ' + evt.prioridade : '') + ' · CC ' + evt.cc + ' · ' + (evt.area || '');
+        var h = c7CabHtml(evt.title, sub, x.estado, classeEstadoExtrato(x.estado));
 
         var comecou = x.terminou || x.decorre;
-        var falta = emFaltaExtrato(x);
-        var tile3;
-        if (x.terminou && falta <= 0) tile3 = '<div class="fx-tile bem"><div class="n">✔</div><div class="l">Cumprido' + (x.sobra > 0 ? ' · +' + fmtQ(x.sobra) + ' adiantado' : '') + '</div></div>';
-        else tile3 = '<div class="fx-tile falta"><div class="n">' + fmtQ(falta) + '</div><div class="l">' + (x.terminou ? 'Ainda em falta' : 'Falta') + (x.decorre ? ' · Hydra ' + escHtml(hydraAte ? hydraAte.format('HH:mm') : '') : '') + '</div></div>';
-        h += '<div class="fx-tiles"><div class="fx-tile"><div class="n">' + fmtQ(x.planeado) + '</div><div class="l">Planeado</div></div>' +
-             '<div class="fx-tile"><div class="n">' + fmtQ(x.aFazer) + '</div><div class="l">Por fazer · início do turno</div></div>' + tile3 + '</div>';
+        var falta = emFaltaExtrato(x), real = feitoRealExtrato(x);
+        // Ao centro do anel: o produzido (o anel mostra quanto já foi feito do que havia para fazer)
+        var prog = x.terminou ? real : (x.decorre ? x.produzido : 0);
+        var faltaAgora = x.terminou ? falta : Math.max(0, x.aFazer - prog);
+        var cor = x.terminou ? (falta > 0 ? '#c11574' : '#12b76a') : '#f79009';
+        var num = (x.terminou && falta <= 0 ? '✔ ' : '') + fmtQ(prog), lbl = 'produzido';
 
-        // A conta numa linha
-        var c = 'Por fazer = <b>' + fmtQ(x.planeado) + '</b> planeado';
-        if (x.herdado > 0) c += ' + <span class="mag">' + fmtQ(x.herdado) + '</span> herdado (' + escHtml(x.origens.map(function (o) { return o.rotulo; }).join(', ')) + ')';
-        if (x.adiantado > 0) c += ' − <b style="color:#176e17">' + fmtQ(x.adiantado) + '</b> adiantado';
-        h += '<div class="fx-conta">' + c + '</div>';
+        var linhas = [['Planeado', fmtQ(x.planeado)]];
+        if (x.herdado > 0) linhas.push(['Herdado · ' + escHtml(x.origens.map(function (o) { return o.rotulo; }).join(', ')), '+' + fmtQ(x.herdado), '#c11574']);
+        if (x.adiantado > 0) linhas.push(['Já adiantado', '−' + fmtQ(x.adiantado), '#067647']);
+        linhas.push(['Por fazer · início do turno', fmtQ(x.aFazer)]);
+        linhas.push(['Produzido' + (x.decorre || (x.terminou && !x.confirmado) ? ' · Hydra ' + escHtml(horaHydra()) : ''), comecou ? fmtQ(real) : '—', '#067647']);
+        linhas.push([x.terminou ? 'Falta' : 'Falta para o turno', faltaAgora > 0 ? fmtQ(faltaAgora) : '✔', faltaAgora > 0 ? '#c11574' : '#067647']);
+        h += '<div class="c7-ring">' + c7AnelHtml(prog, x.aFazer, num, lbl, cor) + c7LinhasHtml(linhas) + '</div>';
 
-        // Feito real: o que foi feito no próprio turno + o que foi recuperado depois
-        if (comecou) {
-            var real = feitoRealExtrato(x), depois = Math.max(0, real - x.produzido);
-            var onde = x.recuperadoEm.map(function (rr) { return rr.rotulo + ' ' + fmtQ(rr.qtd); }).join(', ');
-            h += '<div class="fx-nota ok">Feito ' + fmtQ(real) + (x.decorre ? ' até agora' : '') +
-                 (depois > 0 ? ': ' + fmtQ(x.produzido) + ' no próprio turno + ' + fmtQ(depois) + ' recuperado depois' + (onde ? ' (' + escHtml(onde) + ')' : '') : '') +
-                 (x.decorre ? '' : (x.semProducao && !depois ? ' (sem produção no turno)' : (!x.confirmado ? ' (turno a confirmar no Hydra)' : ''))) + '.</div>';
-        }
-        if (x.terminou && falta > 0) {
-            var partes = [];
-            x.origens.forEach(function (o) {
-                var f = Math.min(o.falta, (o.evt && o.evt.extrato) ? o.evt.extrato.porRecuperar : 0);
-                if (f > 0) partes.push(fmtQ(f) + ' em ' + o.rotulo);
-            });
-            h += '<div class="fx-nota mag">Faltam ' + fmtQ(falta) + ' deste turno' +
-                 (x.aRecuperarEm ? ' → passam para ' + escHtml(x.aRecuperarEm) : (x.semanaFechada ? ' → ficaram por recuperar no fecho da semana (não passam para a semana seguinte)' : ' → por recuperar (sem nova linha deste KA nesta semana)')) + '.' +
-                 (partes.length ? ' O herdado que ainda falta (' + escHtml(partes.join(', ')) + ') continua nessa linha.' : '') + '</div>';
-        }
-        if (x.fechadoPor && x.porRecuperar <= 0) h += '<div class="fx-nota">Dado como feito em ' + escHtml(x.fechadoPor) + ' (≥ 85%).</div>';
-        if (x.terminou && x.perdoado > 0 && x.estado === 'Produzido' && !x.fechadoPor) h += '<div class="fx-nota">Cumpriu ≥ 85%: os ' + fmtQ(x.perdoado) + ' que faltam não transitam.</div>';
-
-        h += semanaKAHtml(evt);
+        h += c7SemanaKAHtml(evt);
+        h += semanaKAHtml(evt, { aberto: true, titulo: 'Saldo do KA turno a turno' });
         h += '<div class="fx-rodape">Status e quantidades calculados com o Hydra (fase de teste: ainda não gravados na lista). Status na lista: ' + escHtml(textoValidacao(evt.status) || '—') + '.</div>';
+        h += c7ValidacoesHtml(evt);
         return h;
+    }
+
+    // ---------- Popup «calendário limpo» (versão de teste 3) ----------
+    function c7CabHtml(titulo, sub, estado, classe) {
+        return '<div class="c7-cab"><div><div class="c7-t">' + escHtml(titulo) + '</div><div class="c7-s">' + escHtml(sub) + '</div></div>' +
+               '<span class="c7-pill ' + classe + '">' + escHtml(estado) + '</span></div>';
+    }
+
+    // Anel de progresso: feito / total, com o número grande ao centro
+    function c7AnelHtml(feito, total, num, lbl, cor) {
+        var r = 56, C = 2 * Math.PI * r, p = total > 0 ? Math.max(0, Math.min(1, feito / total)) : 0;
+        var tam = String(num).length > 5 ? 26 : 32;
+        return '<svg class="c7-anel" width="138" height="138" viewBox="0 0 138 138">' +
+               '<circle cx="69" cy="69" r="' + r + '" fill="none" stroke="#eaecf0" stroke-width="13"></circle>' +
+               (p > 0 ? '<circle cx="69" cy="69" r="' + r + '" fill="none" stroke="' + cor + '" stroke-width="13" stroke-linecap="round" stroke-dasharray="' + (C * p).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 69 69)"></circle>' : '') +
+               '<text x="69" y="74" text-anchor="middle" font-size="' + tam + '" font-weight="700" fill="#101828">' + escHtml(num) + '</text>' +
+               '<text x="69" y="96" text-anchor="middle" font-size="12" fill="#667085">' + escHtml(lbl) + '</text></svg>';
+    }
+
+    function c7LinhasHtml(linhas) {
+        return '<div class="c7-rows">' + linhas.map(function (l) { return '<div><span>' + l[0] + '</span><b' + (l[2] ? ' style="color:' + l[2] + '"' : '') + '>' + l[1] + '</b></div>'; }).join('') + '</div>';
+    }
+
+    function c7ValidacoesHtml(evt) {
+        var vals = validacoesDe(evt);
+        var defs = [['ferramenta', 'Ferramenta', evt.dispFerramenta, 'edFerramenta'], ['mp', 'Matéria-prima', evt.dispMP, 'edMP'], ['abast', 'Abastecimento', evt.mpAbastecida, 'edAbast']];
+        var itens = defs.filter(function (d) { return vals.indexOf(d[0]) !== -1; });
+        var linha = function (rotulo, bolaCls, para, opcoes, atual) {
+            return '<div class="c7-vl"><i class="pp-bola ' + bolaCls + '" data-bola="' + para + '"></i><span class="c7-vn">' + escHtml(rotulo) + '</span><span class="c7-ops" data-para="' + para + '">' +
+                   opcoes.map(function (o) {
+                       return '<button type="button" class="c7-op ' + (para === 'edStatus' ? (o === 'Preparada' ? 's-prep' : 's-plan') : estadoValidacao(o)) + (o === atual ? ' on' : '') + '" data-valor="' + escHtml(o) + '">' + escHtml(o) + '</button>';
+                   }).join('') + '</span></div>';
+        };
+        var h = itens.map(function (d) { return linha(d[1], estadoValidacao(d[2]), d[3], OPCOES_VALIDACAO, textoValidacao(d[2])); }).join('');
+        // Linhas por começar: marcar a carga como Preparada (no mesmo estilo)
+        if (evt.extrato && podeMarcarPreparada(evt)) {
+            var prep = textoValidacao(evt.status).toLowerCase() === 'preparada' ? 'Preparada' : 'Planeado';
+            h += linha('Status', 'st-' + prep.toLowerCase(), 'edStatus', ['Planeado', 'Preparada'], prep);
+        }
+        if (!h) return '';
+        return '<div class="c7-sec"><h4>Validações</h4><div class="c7-valsed">' + h + '</div></div>';
+    }
+
+    // Botão Guardar só aparece quando há alguma alteração por gravar
+    function atualizarGuardar() {
+        var evt = eventoEmEdicao;
+        var muda = !!evt && Object.keys(dadosEditadosOHF(evt)).length > 0;
+        $('#btnGuardarOHF').toggle(muda);
+        if (muda) $('#edMensagem').text('Alterações por gravar.').removeClass('erro ok');
+        else $('#edMensagem').text('');
+    }
+
+    $(document).on('click', '.c7-ops .c7-op', function () {
+        var $op = $(this), para = $op.closest('.c7-ops').attr('data-para'), v = $op.attr('data-valor');
+        $('#' + para).val(v);
+        if (para === 'edStatus') statusTocado = true;
+        $op.addClass('on').siblings().removeClass('on');
+        var $b = $('[data-bola="' + para + '"]');
+        $b.attr('class', 'pp-bola ' + (para === 'edStatus' ? 'st-' + v.toLowerCase() : estadoValidacao(v)));
+        atualizarGuardar();
+    });
+
+    function horaHydra() { return hydraAte ? hydraAte.format('HH:mm') : ''; }
+
+    // «Este KA na semana»: mini-calendário (dias × Noite / Manhã / Tarde) deste CC + KA, com o
+    // feito e o planeado de cada turno
+    function c7SemanaKAHtml(evt, opcoes) {
+        opcoes = opcoes || {};
+        var x = evt.extrato, k = chaveCCKA(evt.cc, evt.title), sem = semanaDe(x.dia);
+        var seg = moment(x.dia, 'YYYY-MM-DD').startOf('isoWeek');
+        var cel = {};
+        allEvents.forEach(function (e) {
+            if (!e.extrato || chaveCCKA(e.cc, e.title) !== k || semanaDe(e.extrato.dia) !== sem) return;
+            var ch = e.extrato.dia + '|' + e.extrato.turno;
+            (cel[ch] = cel[ch] || { linhas: [] }).linhas.push(e);
+        });
+        var hs = hydraTurnosCCKA[k] || {};
+        Object.keys(hs).forEach(function (tk) {
+            var p = tk.split('|');
+            if (semanaDe(p[0]) !== sem || p[0] < EXTRATO_INICIO || cel[tk]) return;
+            var q = qtdHydraDe(evt.cc, evt.title, p[0], p[1]);
+            if (q > 0) cel[tk] = { linhas: [], q: q };
+        });
+        var destacar = opcoes.destacar || [evt];
+        var ultimo = null;
+        Object.keys(cel).sort().forEach(function (ch) {
+            var c = cel[ch];
+            c.linhas.forEach(function (e) { if (e.extrato.terminou) ultimo = e.extrato.saldoDepois; });
+            if (!c.linhas.length && typeof saldoTurnoSemPlano[k + '|' + ch] === 'number') ultimo = saldoTurnoSemPlano[k + '|' + ch];
+        });
+        var h = '<div class="c7-sec"><h4>Este KA na semana' + (typeof ultimo === 'number' ? ' · saldo ' + (ultimo < 0 ? '−' + fmtQ(-ultimo) : (ultimo > 0 ? '+' + fmtQ(ultimo) : '0')) : '') + '</h4><div class="c7-mini"><span></span>';
+        for (var i = 0; i < 7; i++) h += '<span class="dh">' + escHtml(seg.clone().add(i, 'days').locale('pt').format('ddd DD')) + '</span>';
+        TURNOS.forEach(function (t) {
+            h += '<span class="tl">' + escHtml(t.nome) + '</span>';
+            for (var i = 0; i < 7; i++) {
+                var dia = seg.clone().add(i, 'days').format('YYYY-MM-DD'), c = cel[dia + '|' + t.chave];
+                if (!c) { h += '<span class="q"></span>'; continue; }
+                if (!c.linhas.length) { h += '<span class="q m-sp" title="Produção sem plano (Hydra)"><b>' + fmtQ(c.q) + '</b><small>sem plano</small></span>'; continue; }
+                var plan = 0, feito = 0, term = true, dec = false, falta = 0, sel = false;
+                c.linhas.forEach(function (e) {
+                    var y = e.extrato; plan += y.planeado; feito += (y.terminou || y.decorre) ? y.produzido : 0;   // = «Feito no turno» da tabela do saldo
+                    if (!y.terminou) term = false; if (y.decorre) dec = true; if (y.terminou) falta += emFaltaExtrato(y);
+                    if (destacar.indexOf(e) !== -1) sel = true;
+                });
+                var cls = term ? (falta > 0 ? 'm-parc' : 'm-ok') : (dec ? 'm-cur' : 'm-fut');
+                var tit = c.linhas.map(function (e) { var y = e.extrato; return y.rotulo + ': planeado ' + fmtQ(y.planeado) + ', por fazer ' + fmtQ(y.aFazer) + ((y.terminou || y.decorre) ? ', feito no turno ' + fmtQ(y.produzido) : '') + (y.recuperado > 0 ? ' · ' + fmtQ(y.recuperado) + ' recuperado depois noutros turnos' : ''); }).join('\n');
+                h += '<span class="q ' + cls + (sel ? ' m-sel' : '') + '" title="' + escHtml(tit) + '"><b>' + fmtQ((term || dec) ? feito : 0) + '</b><small>plan. ' + fmtQ(plan) + '</small></span>';
+            }
+        });
+        return h + '</div></div>';
     }
 
     // Tabela «Semana do KA» (S1): os turnos da semana deste CC + KA, com e sem plano, e o saldo
@@ -2975,7 +3316,7 @@ $(document).ready(function () {
             if (typeof v !== 'number') return '';
             return v < 0 ? '<span style="color:#8e0e62">−' + fmtQ(-v) + '</span>' : (v > 0 ? '<span style="color:#176e17">+' + fmtQ(v) + '</span>' : '<span style="color:#176e17">0 ✔</span>');
         };
-        var h = '<details class="fx-sem"' + (aberto ? ' open' : '') + '><summary>Semana do KA neste CC (' + linhas.length + ' turnos)' +
+        var h = '<details class="fx-sem"' + (aberto ? ' open' : '') + '><summary>' + (opcoes.titulo ? escHtml(opcoes.titulo) : 'Semana do KA neste CC (' + linhas.length + ' turnos)') +
                 (typeof ultimo === 'number' ? ' · saldo ' + (ultimo < 0 ? '−' + fmtQ(-ultimo) : (ultimo > 0 ? '+' + fmtQ(ultimo) : '0')) : '') + '</summary><table>' +
                 '<tr><th>Turno</th><th class="n">Plan.</th><th class="n">Feito no turno</th><th style="width:30%">Saldo do KA</th><th class="n">Saldo</th></tr>';
         linhas.forEach(function (l) {
@@ -2998,31 +3339,30 @@ $(document).ready(function () {
 
     // Popup do cartão «Por recuperar»: todas as faltas em aberto deste CC + KA
     function fichaPorRecuperarHtml(pr) {
-        var t = obterTurno(pr.turno);
         var recuperado = pr.origens.reduce(function (a, o) { return a + o.evt.extrato.recuperado; }, 0);
         var faltaDe = function (o) { return Math.max(0, o.evt.extrato.porRecuperar); };
-        var h = '<div class="fx-cab"><div><div class="fx-t">' + escHtml(pr.ka) + ' · CC ' + escHtml(pr.cc) + '</div>' +
-                '<div class="fx-s">Por recuperar · ' + pr.origens.length + (pr.origens.length === 1 ? ' turno em falta' : ' turnos em falta') + ' · ' + escHtml(pr.area || '') + '</div></div>' +
-                '<span class="fx-pill pp-card st-porrecuperar' + (pr.emCurso ? ' em-curso' : '') + '">' + (pr.emCurso ? 'A recuperar' : 'Por recuperar') + '</span></div>';
-        h += '<div class="fx-tiles"><div class="fx-tile"><div class="n">' + fmtQ(pr.aFazer) + '</div><div class="l">Por fazer · início do turno</div></div>' +
-             (pr.falta > 0 ? '<div class="fx-tile falta"><div class="n">' + fmtQ(pr.falta) + '</div><div class="l">Falta' + (pr.emCurso ? ' · Hydra ' + escHtml(hydraAte ? hydraAte.format('HH:mm') : '') : '') + '</div></div>'
-                           : '<div class="fx-tile bem"><div class="n">✔</div><div class="l">Recuperado</div></div>') +
-             (pr.emCurso ? '<div class="fx-tile feito"><div class="n">' + fmtQ(pr.feitoAgora) + '</div><div class="l">Feitos neste turno</div></div>'
-                         : '<div class="fx-tile feito"><div class="n">' + fmtQ(recuperado) + '</div><div class="l">Já recuperado</div></div>') + '</div>';
+        var sub = pr.origens.length + (pr.origens.length === 1 ? ' turno em falta' : ' turnos em falta') + ' · CC ' + pr.cc + ' · ' + (pr.area || '');
+        var h = c7CabHtml(pr.ka, sub, pr.emCurso ? 'A recuperar' : 'Por recuperar', pr.emCurso ? 'st-emcurso' : 'st-porrecuperar');
+        var linhas = [['Por fazer · início do turno', fmtQ(pr.aFazer)]];
+        if (pr.emCurso) linhas.push(['Feitos neste turno · Hydra ' + escHtml(horaHydra()), fmtQ(pr.feitoAgora), '#067647']);
+        else if (recuperado > 0) linhas.push(['Já recuperado', fmtQ(recuperado), '#067647']);
+        linhas.push(['Falta', pr.falta > 0 ? fmtQ(pr.falta) : '✔', pr.falta > 0 ? '#c11574' : '#067647']);
+        h += '<div class="c7-ring">' + c7AnelHtml(pr.aFazer - pr.falta, pr.aFazer, (pr.falta <= 0 ? '✔ ' : '') + fmtQ(pr.aFazer - pr.falta), pr.emCurso ? 'produzido' : 'recuperado', pr.emCurso ? '#f79009' : '#12b76a') + c7LinhasHtml(linhas) + '</div>';
         h += '<table class="fx-lista">';
         pr.origens.forEach(function (o) {
             var y = o.evt.extrato;
             h += '<tr><td>' + escHtml(y.rotulo) + '</td><td>planeado ' + fmtQ(y.planeado) + ' · feito ' + fmtQ(y.produzido) +
-                 (y.recuperado > 0 ? ' · <span style="color:#176e17">recuperado ' + fmtQ(y.recuperado) + '</span>' : '') + '</td>' +
-                 '<td class="n" style="color:' + (faltaDe(o) > 0 ? '#8e0e62">−' + fmtQ(faltaDe(o)) : '#176e17">✔') + '</td></tr>';
+                 (y.recuperado > 0 ? ' · <span style="color:#067647">recuperado ' + fmtQ(y.recuperado) + '</span>' : '') + '</td>' +
+                 '<td class="n" style="color:' + (faltaDe(o) > 0 ? '#c11574">−' + fmtQ(faltaDe(o)) : '#067647">✔') + '</td></tr>';
         });
-        h += '<tr class="tot"><td colspan="2">Total por recuperar</td><td class="n" style="color:' + (pr.falta > 0 ? '#8e0e62">−' + fmtQ(pr.falta) : '#176e17">✔') + '</td></tr></table>';
-        h += '<div class="fx-nota">' + (pr.seguinte
+        h += '</table>';
+        h += '<div class="c7-nota">' + (pr.seguinte
                 ? 'O que faltar no fim deste turno passa para a próxima linha deste KA nesta semana (' + escHtml(pr.seguinte) + ').'
                 : 'Não há nova linha deste KA nesta semana: estas peças ficam por recuperar até serem produzidas nesta semana (em qualquer turno) ou encerradas pelo planeador.') +
              ' Não passam para a semana seguinte.</div>';
         var evtRef = pr.origens[pr.origens.length - 1].evt;
-        h += semanaKAHtml(evtRef, { aberto: true, sempre: true, destacar: pr.origens.map(function (o) { return o.evt; }) });
+        h += c7SemanaKAHtml(evtRef, { destacar: pr.origens.map(function (o) { return o.evt; }) });
+        h += semanaKAHtml(evtRef, { aberto: true, sempre: true, titulo: 'Saldo do KA turno a turno', destacar: pr.origens.map(function (o) { return o.evt; }) });
         return h;
     }
 
@@ -3039,13 +3379,15 @@ $(document).ready(function () {
     // Cartão «por recuperar»: falta de turnos anteriores sem nova linha planeada desse KA
     function porRecuperarHtml(pr) {
         var orig = pr.origens.map(function (o) { return o.evt.extrato.rotulo + ': ' + (o.evt.extrato.porRecuperar > 0 ? '−' + fmtQ(o.evt.extrato.porRecuperar) : '✔'); }).join('\n');
-        var c = function (l, v, cls) { return '<span class="q4' + (cls ? ' ' + cls : '') + '"><small>' + l + '</small><b>' + v + '</b></span>'; };
-        var ponto = pr.emCurso ? '<span class="pp-hydra-dot" title="A recuperar neste turno · ' + escHtml(textoHydraAte()) + '"></span>' : '';
         var dica = (pr.emCurso ? 'A recuperar neste turno: ' + fmtQ(pr.feitoAgora) + ' feitas\n' : '') + 'Por recuperar de:\n' + orig;
-        return '<div class="pp-card st-porrecuperar' + (pr.emCurso ? ' em-curso' : '') + ' turno-evento" data-tipo="PorRecuperar" data-id="' + escHtml(chaveCCKA(pr.cc, pr.ka)) + '" title="' + escHtml(dica) + '">' +
-               '<div class="pp-top"><div class="pp-ka">' + escHtml(pr.ka) + '</div></div>' +
-               '<div class="pp-porrec">' + (pr.emCurso ? 'A recuperar' : 'Por recuperar') + '</div>' +
-               '<div class="pp-q4">' + c('Por fazer', fmtQ(pr.aFazer)) + c('Falta', (pr.falta > 0 ? fmtQ(pr.falta) : '✔') + ponto, pr.falta > 0 ? 'qx' : 'qok') + '</div></div>';
+        var base = Math.max(pr.aFazer, 1);
+        var d = pr.emCurso
+            ? { fill: [{ w: Math.min(100, 100 * (pr.aFazer - pr.falta) / base), c: 'f-cur' }], chips: [], dot: true, num: fmtQ(pr.aFazer - pr.falta), de: fmtQ(pr.aFazer),
+                lbl: pr.falta > 0 ? 'em falta' : 'recuperado', lcls: pr.falta > 0 ? 'l-amb' : 'l-ok' }
+            : { fill: [], chips: [], dot: false, num: pr.falta > 0 ? fmtQ(pr.falta) : '✔', lbl: 'por recuperar', cls: pr.falta > 0 ? 'n-mag' : 'n-ok' };
+        var falso = { title: pr.ka, tipoLista: 'PorRecuperar', prioridade: 999, area: pr.area, cc: pr.cc };
+        return '<div class="pp-card c7 st-porrecuperar' + (pr.emCurso ? ' em-curso' : '') + ' turno-evento" data-tipo="PorRecuperar" data-id="' + escHtml(chaveCCKA(pr.cc, pr.ka)) + '" title="' + escHtml(dica) + '">' +
+               cartaoC7Html(falso, d).replace(/<div class="pp-bolas">.*?<\/div>/, '') + '</div>';
     }
 
     // Conteúdo interior do cartão
@@ -3061,12 +3403,13 @@ $(document).ready(function () {
         }
         h += '</div>';
 
+        if (origemCartao(evt)) h += '<div class="c7-org" style="text-align:center">' + escHtml(origemCartao(evt)) + '</div>';
         if (evt.tipoLista === 'Ensaio') {
             h += '<div class="pp-chips">' + chipHtml('Ferramenta', evt.dispFerramenta) + chipHtml('Matéria-Prima + BIPS', evt.dispMP) + '</div>';
             h += metricasHtml([{ v: num(evt.qtdEnsaio), u: 'pçs ensaio' }]);
         }
         else if (evt.tipoLista === 'Producao') {
-            return h + bolasValidacaoHtml(evt) + producaoCartaoHtml(evt);
+            return producaoCartaoHtml(evt);
         }
         else if (false) {
             var efP = qtdProduzidaEfetiva(evt);
@@ -3082,7 +3425,7 @@ $(document).ready(function () {
             if (vals.indexOf('ferramenta') !== -1) chips += chipHtml('Ferramenta', evt.dispFerramenta);
             if (vals.indexOf('mp') !== -1)         chips += chipHtml('Matéria-Prima', evt.dispMP);
             if (vals.indexOf('abast') !== -1)      chips += chipHtml('Abastecimento', evt.mpAbastecida);
-            if (evt.extrato) return h + bolasValidacaoHtml(evt) + extratoCartaoHtml(evt);
+            if (evt.extrato) return extratoCartaoHtml(evt);
             if (chips) h += '<div class="pp-chips">' + chips + '</div>';
             // Produzido / planeado; com marca roxa enquanto o valor é do Hydra (provisório)
             var ef = qtdProduzidaEfetiva(evt);
@@ -3289,7 +3632,7 @@ $(document).ready(function () {
     // Posição das colunas dos dias no calendário visível, relativa ao elemento $ref
     function colunasCalendario($ref, n) {
         var $ths = modoTurnos()
-            ? $('#shiftCalendar .turnos-grid thead th').slice(1)
+            ? $('#shiftCalendar .turnos-grid thead th.col-dia')
             : (calendarioAtual() ? calendarioAtual().find('.fc-head .fc-day-header:visible') : $());
         var base = $ref[0].getBoundingClientRect().left, cols = [];
         $ths.slice(0, n).each(function () {
@@ -3784,7 +4127,8 @@ $(document).ready(function () {
         $('#lblVal3Label').text('Abastecimento:');
         $('#rowMetricasOHF').hide();
         $('#lblTurnoLabel').hide(); $('#lblTurno').hide();
-        $('#ohfEdicao').hide();
+        $('#ohfEdicao').hide().removeClass('c7-modo');
+        $('#btnGuardarOHF').show();
         eventoEmEdicao = null;
         $('#btnEditarItem').text('Editar Registo').removeClass('btn-ohf-form');
 
@@ -3843,10 +4187,12 @@ $(document).ready(function () {
                 $('#lblTotalFaltaOHF').html(faltaHtml(event.cadeiaTotal, event.cadeiaProduzida));
             }
 
-            $('#btnEditarItem').attr('href', urlEditar(event.listGuid || listGuidOHF, event.id)).text('Formulário completo').addClass('btn-ohf-form');
+            $('#btnEditarItem').attr('href', urlEditar(event.listGuid || listGuidOHF, event.id)).text('Abrir formulário').addClass('btn-ohf-form');
             // Edição no próprio popup: o Status e as validações ficam editáveis aqui
             $('#containerValidacoes').hide();
             preencherEdicaoOHF(event);
+            $('#ohfEdicao').toggleClass('c7-modo', !!event.extrato);
+            if (event.extrato) atualizarGuardar();
             // Linhas com extrato: ficha simples no lugar dos «Dados base / Planeamento»
             if (event.extrato) {
                 $('#modalTitle').text('Plano de Produção · ' + (event.area || ''));
@@ -3882,12 +4228,14 @@ $(document).ready(function () {
             $('#lblMPNecessaria').text(formatNumeric(event.mpNecessaria, 'Kg'));
             $('#lblMPMinima').text(formatNumeric(event.mpMinima, 'Kg'));
 
-            $('#btnEditarItem').attr('href', urlEditar(listGuidProd, event.id)).text('Formulário completo').addClass('btn-ohf-form');
+            $('#btnEditarItem').attr('href', urlEditar(listGuidProd, event.id)).text('Abrir formulário').addClass('btn-ohf-form');
             // Mesmo formato das listas por turnos: ficha + preparação (carga e validações)
             $('#modalTitle').text('Plano de Produção · ' + (event.area || ''));
             $('#fichaOHF').html(fichaProducaoHtml(event)).show();
             $('#modalLinhaBase').hide();
             preencherEdicaoOHF(event);
+            $('#ohfEdicao').addClass('c7-modo');
+            atualizarGuardar();
             $('#edTitulo').text('Preparação');
         }
         else {
