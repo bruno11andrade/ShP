@@ -423,6 +423,7 @@
     .c7-n small { font-size: 11px; color: #475467; font-weight: 600; }
     .c7-n b.n-ok { color: #067647; } .c7-n b.n-mag { color: #c11574; } .c7-n b.n-amb { color: #b54708; } .c7-n b.n-mut { color: #98a2b3; }
     .c7-n .c7-de { font-size: 13px; font-weight: 700; color: #667085; margin-left: -2px; }
+    .c7-n small.l-mag, .c7-n small.l-amb { letter-spacing: .3px; font-size: 10.5px; }
     .c7-n small.l-mag { color: #c11574; font-weight: 800; } .c7-n small.l-amb { color: #b54708; font-weight: 800; } .c7-n small.l-ok { color: #067647; font-weight: 800; }
     .c7-chip { margin-left: auto; font-size: 10.5px; font-weight: 800; border-radius: 6px; padding: 0 5px; }
     .c7-chip.mag { color: #c11574; background: #fdf2fa; } .c7-chip.ok { color: #067647; background: #ecfdf3; }
@@ -463,6 +464,23 @@
     .c7-mini .q.m-sp { background: #d1fadf; color: #067647; } .c7-mini .q.m-sel { box-shadow: 0 0 0 2px #155eef; }
     .c7-mini .tl { text-align: right; padding-right: 4px; line-height: 40px; white-space: nowrap; } .c7-mini .dh { font-weight: 700; }
     .c7-nota { font-size: 12px; color: #475467; margin-top: 6px; } .c7-nota.mag { color: #c11574; font-weight: 600; } .c7-nota.ok { color: #067647; font-weight: 600; }
+
+    /* Popup (teste 3): validações editáveis no bloco «Validações»; da Preparação só fica o Guardar */
+    #ohfEdicao.c7-modo { margin-top: 4px; padding-top: 0; border-top: none; }
+    #ohfEdicao.c7-modo .modal-section-title, #ohfEdicao.c7-modo > .row { display: none !important; }
+    .c7-valsed { display: flex; flex-direction: column; gap: 7px; }
+    .c7-vl { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .c7-vl .pp-bola { width: 12px; height: 12px; border: none; flex: none; }
+    .c7-vl .pp-bola.st-planeado { background: #98a2b3; } .c7-vl .pp-bola.st-preparada { background: #ef6820; }
+    .c7-vn { width: 120px; flex: none; color: #101828; }
+    .c7-ops { display: flex; gap: 5px; flex-wrap: wrap; }
+    .c7-op { border: 1px solid #d0d5dd; background: #fff; color: #475467; border-radius: 999px; padding: 2px 11px; font-size: 12px; font-weight: 600; cursor: pointer; line-height: 1.5; }
+    .c7-op:hover { border-color: #98a2b3; }
+    .c7-op.on.ok { background: #12b76a; border-color: #12b76a; color: #fff; }
+    .c7-op.on.nok { background: #f04438; border-color: #f04438; color: #fff; }
+    .c7-op.on.pend { background: #fdb022; border-color: #fdb022; color: #4a3a00; }
+    .c7-op.on.na, .c7-op.on.s-plan { background: #475467; border-color: #475467; color: #fff; }
+    .c7-op.on.s-prep { background: #ef6820; border-color: #ef6820; color: #fff; }
 </style>
 
 <div class="main mt-1" style="font-family: Arial, sans-serif;">
@@ -1974,7 +1992,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-13b (produzido / planeado, anel com o produzido)');
+        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-13c (EM FALTA, validações no popup)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2822,11 +2840,11 @@ $(document).ready(function () {
         var d = { fill: [], chips: [], dot: c.hydra && !c.produzido, de: fmtQ(c.plan) };
         var pf = Math.min(100, 100 * c.feito / base);
         if (c.produzido) {
-            if (falta > 0) { d.num = fmtQ(c.feito); d.lbl = 'falta ' + fmtQ(falta); d.lcls = 'l-mag'; d.fill = [{ w: pf, c: 'f-ok' }, { l: pf, w: 100 - pf, c: 'f-lack' }]; }
+            if (falta > 0) { d.num = fmtQ(c.feito); d.lbl = 'EM FALTA'; d.lcls = 'l-mag'; d.fill = [{ w: pf, c: 'f-ok' }, { l: pf, w: 100 - pf, c: 'f-lack' }]; }
             else { d.num = '✔ ' + fmtQ(c.feito); d.cls = 'n-ok'; d.fill = [{ w: 100, c: 'f-ok' }]; }
         } else if (c.comecou) {
             d.num = fmtQ(c.feito);
-            if (falta > 0) { d.lbl = 'falta ' + fmtQ(falta); d.lcls = 'l-amb'; } else d.cls = 'n-ok';
+            if (falta > 0) { d.lbl = 'EM FALTA'; d.lcls = 'l-amb'; } else d.cls = 'n-ok';
             d.fill = [{ w: pf, c: 'f-cur' }];
         } else { d.num = '0'; d.cls = 'n-mut'; d.lbl = c.st === 'preparada' ? 'preparada' : 'por fazer'; }
         if (c.feito > c.plan && c.plan > 0) d.chips.push({ t: '+' + fmtQ(c.feito - c.plan), c: 'ok', title: 'Produzido a mais' });
@@ -2840,13 +2858,13 @@ $(document).ready(function () {
         var base = Math.max(x.aFazer, 1);
         if (x.terminou) {
             var falta = emFaltaExtrato(x), real = feitoRealExtrato(x), pf = Math.min(100, 100 * real / base);
-            if (falta > 0) { d.num = fmtQ(real); d.lbl = 'falta ' + fmtQ(falta); d.lcls = 'l-mag'; d.fill = [{ w: pf, c: 'f-ok' }, { l: pf, w: 100 - pf, c: 'f-lack' }]; }
+            if (falta > 0) { d.num = fmtQ(real); d.lbl = 'EM FALTA'; d.lcls = 'l-mag'; d.fill = [{ w: pf, c: 'f-ok' }, { l: pf, w: 100 - pf, c: 'f-lack' }]; }
             else { d.num = '✔ ' + fmtQ(real); d.cls = 'n-ok'; d.fill = [{ w: 100, c: 'f-ok' }]; }
             if (x.sobra > 0) d.chips.push({ t: '+' + fmtQ(x.sobra), c: 'ok', title: 'Produzido a mais: abate nas linhas seguintes deste KA na semana' });
         } else if (x.decorre) {
             var f2 = Math.max(0, x.aFazer - x.produzido);
             d.num = fmtQ(x.produzido);
-            if (f2 > 0) { d.lbl = 'falta ' + fmtQ(f2); d.lcls = 'l-amb'; } else d.cls = 'n-ok';
+            if (f2 > 0) { d.lbl = 'EM FALTA'; d.lcls = 'l-amb'; } else d.cls = 'n-ok';
             d.fill = [{ w: Math.min(100, 100 * x.produzido / base), c: 'f-cur' }];
         } else if (x.aFazer <= 0 && x.adiantado > 0) {
             d.num = '0'; d.cls = 'n-mut'; d.lbl = 'já adiantado'; d.lcls = 'l-ok';
@@ -2854,8 +2872,7 @@ $(document).ready(function () {
             d.num = '0'; d.cls = 'n-mut';
             d.lbl = (x.estado === 'Preparada' ? 'preparada' : 'por fazer') + (x.aFazer !== x.planeado + x.herdado ? ' ' + fmtQ(x.aFazer) : '');
         }
-        if (x.herdado > 0) d.chips.push({ t: '+' + fmtQ(x.herdado), c: 'mag', title: 'Inclui ' + fmtQ(x.herdado) + ' herdados de:\n' + x.origens.map(function (o) { return o.rotulo + ': ' + fmtQ(o.falta); }).join('\n') });
-        if (!x.terminou && x.adiantado > 0) d.chips.push({ t: '−' + fmtQ(x.adiantado), c: 'ok', title: 'Já adiantado nas linhas anteriores deste KA' });
+                if (!x.terminou && x.adiantado > 0) d.chips.push({ t: '−' + fmtQ(x.adiantado), c: 'ok', title: 'Já adiantado nas linhas anteriores deste KA' });
         return d;
     }
 
@@ -3067,13 +3084,42 @@ $(document).ready(function () {
 
     function c7ValidacoesHtml(evt) {
         var vals = validacoesDe(evt);
-        var defs = [['ferramenta', 'Ferramenta', evt.dispFerramenta], ['mp', 'Matéria-prima', evt.dispMP], ['abast', 'Abastecimento', evt.mpAbastecida]];
+        var defs = [['ferramenta', 'Ferramenta', evt.dispFerramenta, 'edFerramenta'], ['mp', 'Matéria-prima', evt.dispMP, 'edMP'], ['abast', 'Abastecimento', evt.mpAbastecida, 'edAbast']];
         var itens = defs.filter(function (d) { return vals.indexOf(d[0]) !== -1; });
-        if (!itens.length) return '';
-        return '<div class="c7-sec"><h4>Validações</h4><div class="c7-vals">' + itens.map(function (d) {
-            return '<span><i class="pp-bola ' + estadoValidacao(d[2]) + '"></i>' + escHtml(d[1]) + ' <small>' + escHtml(textoValidacao(d[2]) || 'por definir') + '</small></span>';
-        }).join('') + '</div></div>';
+        var linha = function (rotulo, bolaCls, para, opcoes, atual) {
+            return '<div class="c7-vl"><i class="pp-bola ' + bolaCls + '" data-bola="' + para + '"></i><span class="c7-vn">' + escHtml(rotulo) + '</span><span class="c7-ops" data-para="' + para + '">' +
+                   opcoes.map(function (o) {
+                       return '<button type="button" class="c7-op ' + (para === 'edStatus' ? (o === 'Preparada' ? 's-prep' : 's-plan') : estadoValidacao(o)) + (o === atual ? ' on' : '') + '" data-valor="' + escHtml(o) + '">' + escHtml(o) + '</button>';
+                   }).join('') + '</span></div>';
+        };
+        var h = itens.map(function (d) { return linha(d[1], estadoValidacao(d[2]), d[3], OPCOES_VALIDACAO, textoValidacao(d[2])); }).join('');
+        // Linhas por começar: marcar a carga como Preparada (no mesmo estilo)
+        if (evt.extrato && podeMarcarPreparada(evt)) {
+            var prep = textoValidacao(evt.status).toLowerCase() === 'preparada' ? 'Preparada' : 'Planeado';
+            h += linha('Status', 'st-' + prep.toLowerCase(), 'edStatus', ['Planeado', 'Preparada'], prep);
+        }
+        if (!h) return '';
+        return '<div class="c7-sec"><h4>Validações</h4><div class="c7-valsed">' + h + '</div></div>';
     }
+
+    // Botão Guardar só aparece quando há alguma alteração por gravar
+    function atualizarGuardar() {
+        var evt = eventoEmEdicao;
+        var muda = !!evt && Object.keys(dadosEditadosOHF(evt)).length > 0;
+        $('#btnGuardarOHF').toggle(muda);
+        if (muda) $('#edMensagem').text('Alterações por gravar.').removeClass('erro ok');
+        else $('#edMensagem').text('');
+    }
+
+    $(document).on('click', '.c7-ops .c7-op', function () {
+        var $op = $(this), para = $op.closest('.c7-ops').attr('data-para'), v = $op.attr('data-valor');
+        $('#' + para).val(v);
+        if (para === 'edStatus') statusTocado = true;
+        $op.addClass('on').siblings().removeClass('on');
+        var $b = $('[data-bola="' + para + '"]');
+        $b.attr('class', 'pp-bola ' + (para === 'edStatus' ? 'st-' + v.toLowerCase() : estadoValidacao(v)));
+        atualizarGuardar();
+    });
 
     function horaHydra() { return hydraAte ? hydraAte.format('HH:mm') : ''; }
 
@@ -3110,7 +3156,7 @@ $(document).ready(function () {
             for (var i = 0; i < 7; i++) {
                 var dia = seg.clone().add(i, 'days').format('YYYY-MM-DD'), c = cel[dia + '|' + t.chave];
                 if (!c) { h += '<span class="q"></span>'; continue; }
-                if (!c.linhas.length) { h += '<span class="q m-sp" title="Produção sem plano (Hydra)"><b>+' + fmtQ(c.q) + '</b><small>sem plano</small></span>'; continue; }
+                if (!c.linhas.length) { h += '<span class="q m-sp" title="Produção sem plano (Hydra)"><b>' + fmtQ(c.q) + '</b><small>sem plano</small></span>'; continue; }
                 var plan = 0, feito = 0, term = true, dec = false, falta = 0, sel = false;
                 c.linhas.forEach(function (e) {
                     var y = e.extrato; plan += y.planeado; feito += y.terminou ? feitoRealExtrato(y) : (y.decorre ? y.produzido : 0);
@@ -3119,7 +3165,7 @@ $(document).ready(function () {
                 });
                 var cls = term ? (falta > 0 ? 'm-parc' : 'm-ok') : (dec ? 'm-cur' : 'm-fut');
                 var tit = c.linhas.map(function (e) { var y = e.extrato; return y.rotulo + ': planeado ' + fmtQ(y.planeado) + ', por fazer ' + fmtQ(y.aFazer) + (y.terminou ? ', feito ' + fmtQ(feitoRealExtrato(y)) + (y.recuperado > 0 ? ' (' + fmtQ(y.produzido) + ' no turno + ' + fmtQ(feitoRealExtrato(y) - y.produzido) + ' recuperado)' : '') : (y.decorre ? ', feito ' + fmtQ(y.produzido) : '')); }).join('\n');
-                h += '<span class="q ' + cls + (sel ? ' m-sel' : '') + '" title="' + escHtml(tit) + '"><b>' + ((term || dec) ? fmtQ(feito) : '—') + '</b><small>plan. ' + fmtQ(plan) + '</small></span>';
+                h += '<span class="q ' + cls + (sel ? ' m-sel' : '') + '" title="' + escHtml(tit) + '"><b>' + fmtQ((term || dec) ? feito : 0) + '</b><small>plan. ' + fmtQ(plan) + '</small></span>';
             }
         });
         return h + '</div></div>';
@@ -3225,7 +3271,7 @@ $(document).ready(function () {
         var base = Math.max(pr.aFazer, 1);
         var d = pr.emCurso
             ? { fill: [{ w: Math.min(100, 100 * (pr.aFazer - pr.falta) / base), c: 'f-cur' }], chips: [], dot: true, num: fmtQ(pr.aFazer - pr.falta), de: fmtQ(pr.aFazer),
-                lbl: pr.falta > 0 ? 'falta ' + fmtQ(pr.falta) : 'recuperado', lcls: pr.falta > 0 ? 'l-amb' : 'l-ok' }
+                lbl: pr.falta > 0 ? 'EM FALTA' : 'recuperado', lcls: pr.falta > 0 ? 'l-amb' : 'l-ok' }
             : { fill: [], chips: [], dot: false, num: pr.falta > 0 ? fmtQ(pr.falta) : '✔', lbl: 'por recuperar', cls: pr.falta > 0 ? 'n-mag' : 'n-ok' };
         var falso = { title: pr.ka, tipoLista: 'PorRecuperar', prioridade: 999, area: pr.area };
         return '<div class="pp-card c7 st-porrecuperar' + (pr.emCurso ? ' em-curso' : '') + ' turno-evento" data-tipo="PorRecuperar" data-id="' + escHtml(chaveCCKA(pr.cc, pr.ka)) + '" title="' + escHtml(dica) + '">' +
@@ -3968,7 +4014,8 @@ $(document).ready(function () {
         $('#lblVal3Label').text('Abastecimento:');
         $('#rowMetricasOHF').hide();
         $('#lblTurnoLabel').hide(); $('#lblTurno').hide();
-        $('#ohfEdicao').hide();
+        $('#ohfEdicao').hide().removeClass('c7-modo');
+        $('#btnGuardarOHF').show();
         eventoEmEdicao = null;
         $('#btnEditarItem').text('Editar Registo').removeClass('btn-ohf-form');
 
@@ -4027,10 +4074,12 @@ $(document).ready(function () {
                 $('#lblTotalFaltaOHF').html(faltaHtml(event.cadeiaTotal, event.cadeiaProduzida));
             }
 
-            $('#btnEditarItem').attr('href', urlEditar(event.listGuid || listGuidOHF, event.id)).text('Formulário completo').addClass('btn-ohf-form');
+            $('#btnEditarItem').attr('href', urlEditar(event.listGuid || listGuidOHF, event.id)).text('Abrir formulário').addClass('btn-ohf-form');
             // Edição no próprio popup: o Status e as validações ficam editáveis aqui
             $('#containerValidacoes').hide();
             preencherEdicaoOHF(event);
+            $('#ohfEdicao').toggleClass('c7-modo', !!event.extrato);
+            if (event.extrato) atualizarGuardar();
             // Linhas com extrato: ficha simples no lugar dos «Dados base / Planeamento»
             if (event.extrato) {
                 $('#modalTitle').text('Plano de Produção · ' + (event.area || ''));
@@ -4066,12 +4115,14 @@ $(document).ready(function () {
             $('#lblMPNecessaria').text(formatNumeric(event.mpNecessaria, 'Kg'));
             $('#lblMPMinima').text(formatNumeric(event.mpMinima, 'Kg'));
 
-            $('#btnEditarItem').attr('href', urlEditar(listGuidProd, event.id)).text('Formulário completo').addClass('btn-ohf-form');
+            $('#btnEditarItem').attr('href', urlEditar(listGuidProd, event.id)).text('Abrir formulário').addClass('btn-ohf-form');
             // Mesmo formato das listas por turnos: ficha + preparação (carga e validações)
             $('#modalTitle').text('Plano de Produção · ' + (event.area || ''));
             $('#fichaOHF').html(fichaProducaoHtml(event)).show();
             $('#modalLinhaBase').hide();
             preencherEdicaoOHF(event);
+            $('#ohfEdicao').addClass('c7-modo');
+            atualizarGuardar();
             $('#edTitulo').text('Preparação');
         }
         else {
