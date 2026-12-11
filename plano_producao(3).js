@@ -2030,7 +2030,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-13h (cabeçalho Área/CC com contador, instruções)');
+        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-13i (cabeçalho Área/CC sem contador)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2789,25 +2789,9 @@ $(document).ready(function () {
                 grupos.forEach(function (g, gi) { html += '<th class="sub-area' + (gi ? ' sep-area' : '') + '" colspan="' + g.n + '"><span>' + escHtml(g.a) + '<small>' + g.n + ' CC</small></span></th>'; });
                 html += '</tr>';
             }
-            // Contador por CC (no dia e nos turnos à vista): o que está em falta ou ✔
-            var emFaltaCC = function (k) {
-                var n = 0, linhasCC = 0;
-                linhasVer.forEach(function (t) {
-                    (mapas[k][focoDia + '|' + t.chave] || []).forEach(function (e) {
-                        var y = e.extrato; if (!y) return;
-                        if (!y.terminou && !y.decorre) return;
-                        linhasCC++;
-                        if ((y.terminou && emFaltaExtrato(y) > 0) || (y.decorre && y.aFazer - y.produzido > 0)) n++;
-                    });
-                    porRecuperar.forEach(function (pr) {
-                        if (pr.dia === focoDia && pr.turno === t.chave && pr.area + '|' + pr.cc === k && pr.falta > 0) { n++; linhasCC++; }
-                    });
-                });
-                return n ? '<i>' + n + ' em falta</i>' : (linhasCC ? '<i class="ok">✔</i>' : '');
-            };
             html += '<tr>' + paresSemana.map(function (k, i) {
                 var sep = !currentArea && i > 0 && pares[paresSemana[i - 1]].area !== pares[k].area;
-                return '<th class="sub-cc' + (sep ? ' sep-area' : '') + '"><span><b>CC ' + escHtml(pares[k].cc) + '</b>' + emFaltaCC(k) + '</span></th>';
+                return '<th class="sub-cc' + (sep ? ' sep-area' : '') + '"><span><b>CC ' + escHtml(pares[k].cc) + '</b></span></th>';
             }).join('') + '</tr>';
         }
         html += '</thead><tbody>';
