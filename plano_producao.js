@@ -1953,6 +1953,32 @@ $(document).ready(function () {
         return d.promise();
     }
 
+    // Centros de Custo de um campo que pode ser texto ou escolha múltipla: «16178»,
+    // «16178,16167», «16178;16167», «;#16178;#16167;#» ou { results: ['16178', '16167'] }
+    function listaCCs(v) {
+        if (v === null || v === undefined) return [];
+        if (v && typeof v === 'object' && v.results) v = v.results;
+        var arr = $.isArray(v) ? v : String(v).split(/;#|[,;]/);
+        var out = [];
+        arr.forEach(function (c) {
+            c = String(c === null || c === undefined ? '' : c).trim();
+            if (c && c !== 'undefined' && c !== 'null' && out.indexOf(c) === -1) out.push(c);
+        });
+        return out;
+    }
+
+    // Ensaios com vários CC aparecem uma vez por CC; quando se vê mais do que um CC ao mesmo
+    // tempo, fica só um (o mesmo ensaio)
+    function semRepetidos(lista) {
+        var vistos = {};
+        return lista.filter(function (e) {
+            if (!e.grupoEnsaio || !e.ccs || e.ccs.length < 2) return true;
+            if (vistos[e.grupoEnsaio]) return false;
+            vistos[e.grupoEnsaio] = true;
+            return true;
+        });
+    }
+
     function registarAreaCC(area, cc, ignorarFiltroAreas, unidade) {
         if (!area || !cc) return;
         var areaLimpa = String(area).trim();
@@ -2030,7 +2056,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-13i (calendário limpo)');
+        console.info('Cronograma PPMS · versão 2026-12-13j (ensaios com vários CC)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2095,7 +2121,7 @@ $(document).ready(function () {
 
             $.each(resEnsaio, function (index, value) {
                 if (value.Data && moment(value.Data).format('YYYY-MM-DD') >= DATA_MINIMA) {
-                    var campoCC = String(value.C_x002e__x0020_Custo).trim();
+                    var ccsEnsaio = listaCCs(value.C_x002e__x0020_Custo);
                     var campoQtd = value.Qtd_x002e__x0020_Ensaio;
                     var areaBruta = lerArea(value);
 
@@ -2110,7 +2136,9 @@ $(document).ready(function () {
                         subTitulo: displaySub,
                         id: value.ID,
                         status: 'Ensaio',
-                        cc: campoCC,
+                        cc: ccsEnsaio[0] || '',
+                        ccs: ccsEnsaio,
+                        grupoEnsaio: 'E' + value.ID,
                         horaEnsaio: (horaTexto !== "00:00") ? horaTexto : '',
                         // Para a vista por turnos (áreas OHF): turno e dia calculados pela hora do ensaio
                         turno: turnoPorHora(value.Data),
@@ -2124,8 +2152,14 @@ $(document).ready(function () {
                         area: areaBruta,
                         allDay: true
                     };
-                    if (areaBruta && campoCC) registarAreaCC(areaBruta, campoCC, false);
-                    allEvents.push(event);
+                    // Um registo por Centro de Custo escolhido (o campo passou a escolha múltipla)
+                    (ccsEnsaio.length ? ccsEnsaio : ['']).forEach(function (cc, n) {
+                        var ev = n === 0 ? event : $.extend({}, event);
+                        ev.cc = cc;
+                        if (ccsEnsaio.length > 1) ev.uid = 'E' + value.ID + '-' + cc;
+                        if (areaBruta && cc) registarAreaCC(areaBruta, cc, false);
+                        allEvents.push(ev);
+                    });
                 }
             });
 
@@ -2468,14 +2502,14 @@ $(document).ready(function () {
     }
 
     function eventosFC() {
-        return allEvents.filter(function (evt) {
+        return semRepetidos(allEvents.filter(function (evt) {
             if (evt.tipoLista === 'OHF') return false;
             if (currentCC && String(evt.cc) !== String(currentCC)) return false;
             if (evt.tipoLista === 'Producao') return registoNaSelecao(evt);
             // Ensaios (podem não ter Área)
             if (currentArea) return !evt.area || String(evt.area) === String(currentArea);
             return !!evt.area && areasDaUnidade().indexOf(String(evt.area)) !== -1 && !areasTurnos.has(String(evt.area));
-        });
+        }));
     }
 
     function atualizarToolbarFC(view) {
@@ -2740,13 +2774,14 @@ $(document).ready(function () {
                    porRecuperar.some(function (pr) { return pr.area + '|' + pr.cc === k && pr.dia >= inicioStr && pr.dia <= fimStr; });
         });
         var cartoes = function (ds, chaveT, so) {
-            var h = '';
+            var h = '', vistosE = {};
             (so || ordemPares).forEach(function (k) {
                 var p = pares[k];
                 porRecuperar.forEach(function (pr) {
                     if (pr.dia === ds && pr.turno === chaveT && String(pr.cc) === p.cc && String(pr.area) === p.area) h += porRecuperarHtml(pr);
                 });
                 (mapas[k][ds + '|' + chaveT] || []).forEach(function (evt) {
+                    if (evt.grupoEnsaio && evt.ccs && evt.ccs.length > 1) { if (vistosE[evt.grupoEnsaio]) return; vistosE[evt.grupoEnsaio] = true; }
                     h += '<div class="' + classeCartao(evt) + ' turno-evento" data-tipo="' + evt.tipoLista + '" data-id="' + escHtml(evt.uid || evt.id) + '" title="Ver detalhes">' + cartaoInnerHtml(evt) + '</div>';
                 });
             });
@@ -2768,7 +2803,7 @@ $(document).ready(function () {
         renderToolbar({
             titulo: tituloSemana(inicio, fim),
             hojeDesativado: moment().startOf('isoWeek').isSame(inicio, 'day'),
-            contagem: eventos.length,
+            contagem: semRepetidos(eventos).length,
             vistas: false
         });
 
@@ -3005,7 +3040,7 @@ $(document).ready(function () {
     var semOrigemCartao = false;   // dia dividido por CC: a origem já está no cabeçalho da coluna
     function origemCartao(evt) {
         if (currentCC || semOrigemCartao || !evt || !evt.cc) return '';
-        return (!currentArea && evt.area ? evt.area + ' · ' : '') + 'CC ' + evt.cc;
+        return (!currentArea && evt.area ? evt.area + ' · ' : '') + 'CC ' + (evt.ccs && evt.ccs.length > 1 ? evt.ccs.join(', ') : evt.cc);
     }
 
     function cartaoC7Html(evt, d) {
@@ -4110,7 +4145,7 @@ $(document).ready(function () {
 
     function abrirModalDetalhes(event) {
         $('#lblKA').text(event.title);
-        $('#lblCC').text(event.cc ? event.cc : 'N/A');
+        $('#lblCC').text(event.ccs && event.ccs.length > 1 ? event.ccs.join(', ') : (event.cc ? event.cc : 'N/A'));
 
         var momentData = moment(event.dataOriginal);
         var stringDataFormatada = (momentData.format('HH:mm') !== '00:00') ? momentData.format('YYYY-MM-DD HH:mm') : momentData.format('YYYY-MM-DD');
