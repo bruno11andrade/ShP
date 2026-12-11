@@ -421,7 +421,9 @@
     .c7-n { display: flex; align-items: baseline; gap: 5px; margin-top: 2px; flex-wrap: wrap; }
     .c7-n b { font-size: 21px; font-weight: 800; letter-spacing: -.5px; line-height: 1.05; color: #101828; }
     .c7-n small { font-size: 11px; color: #475467; font-weight: 600; }
-    .c7-n b.n-ok { color: #067647; } .c7-n b.n-mag { color: #c11574; } .c7-n b.n-amb { color: #b54708; }
+    .c7-n b.n-ok { color: #067647; } .c7-n b.n-mag { color: #c11574; } .c7-n b.n-amb { color: #b54708; } .c7-n b.n-mut { color: #98a2b3; }
+    .c7-n .c7-de { font-size: 13px; font-weight: 700; color: #667085; margin-left: -2px; }
+    .c7-n small.l-mag { color: #c11574; font-weight: 800; } .c7-n small.l-amb { color: #b54708; font-weight: 800; } .c7-n small.l-ok { color: #067647; font-weight: 800; }
     .c7-chip { margin-left: auto; font-size: 10.5px; font-weight: 800; border-radius: 6px; padding: 0 5px; }
     .c7-chip.mag { color: #c11574; background: #fdf2fa; } .c7-chip.ok { color: #067647; background: #ecfdf3; }
     .c7-sub { position: relative; font-size: 10.5px; font-weight: 700; color: #c11574; }
@@ -1972,7 +1974,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-13a (calendário limpo, cartões a encher)');
+        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-13b (produzido / planeado, anel com o produzido)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2817,40 +2819,42 @@ $(document).ready(function () {
     // Cartão K2 de uma ordem OPA/OPT: barra feito / por fazer e números
     function producaoCartaoHtml(evt) {
         var c = contaProducao(evt), falta = Math.max(0, c.plan - c.feito), base = Math.max(c.plan, 1);
-        var d = { fill: [], chips: [], dot: c.hydra && !c.produzido };
+        var d = { fill: [], chips: [], dot: c.hydra && !c.produzido, de: fmtQ(c.plan) };
         var pf = Math.min(100, 100 * c.feito / base);
         if (c.produzido) {
-            if (falta > 0) { d.num = fmtQ(falta); d.lbl = 'ficou'; d.cls = 'n-mag'; d.fill = [{ w: pf, c: 'f-ok' }, { l: pf, w: 100 - pf, c: 'f-lack' }]; }
-            else { d.num = '✔ ' + fmtQ(c.feito); d.lbl = 'feito'; d.cls = 'n-ok'; d.fill = [{ w: 100, c: 'f-ok' }]; }
+            if (falta > 0) { d.num = fmtQ(c.feito); d.lbl = 'falta ' + fmtQ(falta); d.lcls = 'l-mag'; d.fill = [{ w: pf, c: 'f-ok' }, { l: pf, w: 100 - pf, c: 'f-lack' }]; }
+            else { d.num = '✔ ' + fmtQ(c.feito); d.cls = 'n-ok'; d.fill = [{ w: 100, c: 'f-ok' }]; }
         } else if (c.comecou) {
-            if (falta > 0) { d.num = fmtQ(falta); d.lbl = 'faltam'; d.cls = 'n-amb'; }
-            else { d.num = '✔ ' + fmtQ(c.feito); d.lbl = 'feito'; d.cls = 'n-ok'; }
+            d.num = fmtQ(c.feito);
+            if (falta > 0) { d.lbl = 'falta ' + fmtQ(falta); d.lcls = 'l-amb'; } else d.cls = 'n-ok';
             d.fill = [{ w: pf, c: 'f-cur' }];
-        } else { d.num = fmtQ(c.plan); d.lbl = c.st === 'preparada' ? 'preparada' : 'por fazer'; }
+        } else { d.num = '0'; d.cls = 'n-mut'; d.lbl = c.st === 'preparada' ? 'preparada' : 'por fazer'; }
         if (c.feito > c.plan && c.plan > 0) d.chips.push({ t: '+' + fmtQ(c.feito - c.plan), c: 'ok', title: 'Produzido a mais' });
         return cartaoC7Html(evt, d);
     }
 
     // Dados do cartão de uma linha com extrato: um número grande + o preenchimento
     function dadosCartaoExtrato(x) {
-        var d = { fill: [], chips: [], dot: x.decorre || (x.terminou && !x.confirmado) };
+        // Produzido / planeado, com o que falta (falta = por fazer no início do turno − produzido)
+        var d = { fill: [], chips: [], dot: x.decorre || (x.terminou && !x.confirmado), de: fmtQ(x.planeado + x.herdado) };
         var base = Math.max(x.aFazer, 1);
         if (x.terminou) {
             var falta = emFaltaExtrato(x), real = feitoRealExtrato(x), pf = Math.min(100, 100 * real / base);
-            if (falta > 0) { d.num = fmtQ(falta); d.lbl = 'ficou'; d.cls = 'n-mag'; d.fill = [{ w: pf, c: 'f-ok' }, { l: pf, w: 100 - pf, c: 'f-lack' }]; }
-            else { d.num = '✔ ' + fmtQ(real); d.lbl = 'feito'; d.cls = 'n-ok'; d.fill = [{ w: 100, c: 'f-ok' }]; }
+            if (falta > 0) { d.num = fmtQ(real); d.lbl = 'falta ' + fmtQ(falta); d.lcls = 'l-mag'; d.fill = [{ w: pf, c: 'f-ok' }, { l: pf, w: 100 - pf, c: 'f-lack' }]; }
+            else { d.num = '✔ ' + fmtQ(real); d.cls = 'n-ok'; d.fill = [{ w: 100, c: 'f-ok' }]; }
             if (x.sobra > 0) d.chips.push({ t: '+' + fmtQ(x.sobra), c: 'ok', title: 'Produzido a mais: abate nas linhas seguintes deste KA na semana' });
         } else if (x.decorre) {
             var f2 = Math.max(0, x.aFazer - x.produzido);
-            if (f2 > 0) { d.num = fmtQ(f2); d.lbl = 'faltam'; d.cls = 'n-amb'; }
-            else { d.num = '✔ ' + fmtQ(x.produzido); d.lbl = 'feito'; d.cls = 'n-ok'; }
+            d.num = fmtQ(x.produzido);
+            if (f2 > 0) { d.lbl = 'falta ' + fmtQ(f2); d.lcls = 'l-amb'; } else d.cls = 'n-ok';
             d.fill = [{ w: Math.min(100, 100 * x.produzido / base), c: 'f-cur' }];
         } else if (x.aFazer <= 0 && x.adiantado > 0) {
-            d.num = '✔'; d.lbl = 'já adiantado'; d.cls = 'n-ok';
+            d.num = '0'; d.cls = 'n-mut'; d.lbl = 'já adiantado'; d.lcls = 'l-ok';
         } else {
-            d.num = fmtQ(x.aFazer); d.lbl = x.estado === 'Preparada' ? 'preparada' : 'por fazer';
+            d.num = '0'; d.cls = 'n-mut';
+            d.lbl = (x.estado === 'Preparada' ? 'preparada' : 'por fazer') + (x.aFazer !== x.planeado + x.herdado ? ' ' + fmtQ(x.aFazer) : '');
         }
-        if (!x.terminou && x.herdado > 0) d.chips.push({ t: '+' + fmtQ(x.herdado), c: 'mag', title: 'Herdado de:\n' + x.origens.map(function (o) { return o.rotulo + ': ' + fmtQ(o.falta); }).join('\n') });
+        if (x.herdado > 0) d.chips.push({ t: '+' + fmtQ(x.herdado), c: 'mag', title: 'Inclui ' + fmtQ(x.herdado) + ' herdados de:\n' + x.origens.map(function (o) { return o.rotulo + ': ' + fmtQ(o.falta); }).join('\n') });
         if (!x.terminou && x.adiantado > 0) d.chips.push({ t: '−' + fmtQ(x.adiantado), c: 'ok', title: 'Já adiantado nas linhas anteriores deste KA' });
         return d;
     }
@@ -2863,7 +2867,8 @@ $(document).ready(function () {
         }).join('') + '</div>';
         h += '<div class="c7-h"><span class="pp-ka">' + (evt.continuaTurnoAnterior ? '<i class="fa fa-level-up fa-rotate-90 pp-continua" title="Continua do turno anterior"></i>' : '') + escHtml(evt.title) + '</span>' +
              (temPrioridade(evt) ? '<span class="c7-prio" title="Prioridade">' + escHtml(evt.prioridade) + '</span>' : '') + bolasValidacaoHtml(evt) + '</div>';
-        h += '<div class="c7-n"><b class="' + (d.cls || '') + '">' + d.num + '</b><small>' + escHtml(d.lbl) + '</small>' +
+        h += '<div class="c7-n"><b class="' + (d.cls || '') + '">' + d.num + '</b>' + (d.de ? '<span class="c7-de">/ ' + d.de + '</span>' : '') +
+             (d.lbl ? '<small class="' + (d.lcls || '') + '">' + escHtml(d.lbl) + '</small>' : '') +
              (d.dot ? '<span class="pp-hydra-dot" title="Quantidade do Hydra · ' + escHtml(textoHydraAte()) + '"></span>' : '') +
              d.chips.map(function (c) { return '<span class="c7-chip ' + c.c + '" title="' + escHtml(c.title || '') + '">' + c.t + '</span>'; }).join('') + '</div>';
         return h;
@@ -2876,11 +2881,11 @@ $(document).ready(function () {
         var sub = 'Planeado para ' + moment(evt.dataOriginal).locale('pt').format('ddd DD/MM') + (temPrioridade(evt) ? ' · prioridade ' + evt.prioridade : '') + ' · CC ' + evt.cc + ' · ' + (evt.area || '');
         var h = c7CabHtml(evt.title, sub, est, classeStatus(est));
         var falta = Math.max(0, c.plan - c.feito), nTxt, lbl, cor = '#12b76a';
-        if (c.produzido) { if (falta > 0) { nTxt = fmtQ(falta); lbl = 'ficou por fazer'; cor = '#c11574'; } else { nTxt = '✔'; lbl = c.feito > c.plan ? '+' + fmtQ(c.feito - c.plan) + ' a mais' : 'cumprido'; } }
-        else if (c.comecou) { nTxt = falta > 0 ? fmtQ(falta) : '✔'; lbl = falta > 0 ? 'faltam' : 'cumprido'; cor = '#f79009'; }
-        else { nTxt = fmtQ(c.plan); lbl = 'por fazer'; }
+        nTxt = (c.produzido && falta <= 0 ? '✔ ' : '') + fmtQ(c.temFeito ? c.feito : 0); lbl = 'produzido';
+        if (c.produzido) { if (falta > 0) cor = '#c11574'; } else if (c.comecou) cor = '#f79009';
         var linhas = [['Planeado', fmtQ(c.plan)], ['Por fazer · início do turno', fmtQ(c.plan)],
-                      ['Feito' + (c.hydra ? ' · Hydra ' + escHtml(horaHydra()) : (c.temFeito ? ' · lista' : '')), c.temFeito ? fmtQ(c.feito) : '—', '#067647']];
+                      ['Produzido' + (c.hydra ? ' · Hydra ' + escHtml(horaHydra()) : (c.temFeito ? ' · lista' : '')), c.temFeito ? fmtQ(c.feito) : '—', '#067647'],
+                      ['Falta', falta > 0 ? fmtQ(falta) : '✔', falta > 0 ? '#c11574' : '#067647']];
         h += '<div class="c7-ring">' + c7AnelHtml(c.feito, c.plan, nTxt, lbl, cor) + c7LinhasHtml(linhas) + '</div>';
         var diaProd = diaRealOHF(evt);
         var det = [];
@@ -2997,21 +3002,18 @@ $(document).ready(function () {
 
         var comecou = x.terminou || x.decorre;
         var falta = emFaltaExtrato(x), real = feitoRealExtrato(x);
-        var num, lbl, cor = '#12b76a', prog;
-        if (x.terminou) {
-            if (falta > 0) { num = fmtQ(falta); lbl = 'ficou por fazer'; cor = '#c11574'; }
-            else { num = '✔'; lbl = x.sobra > 0 ? '+' + fmtQ(x.sobra) + ' adiantado' : 'cumprido'; }
-            prog = real;
-        } else if (x.decorre) {
-            var f2 = Math.max(0, x.aFazer - x.produzido);
-            num = f2 > 0 ? fmtQ(f2) : '✔'; lbl = f2 > 0 ? 'faltam' : 'cumprido'; cor = '#f79009'; prog = x.produzido;
-        } else { num = fmtQ(x.aFazer); lbl = 'por fazer'; prog = 0; }
+        // Ao centro do anel: o produzido (o anel mostra quanto já foi feito do que havia para fazer)
+        var prog = x.terminou ? real : (x.decorre ? x.produzido : 0);
+        var faltaAgora = x.terminou ? falta : Math.max(0, x.aFazer - prog);
+        var cor = x.terminou ? (falta > 0 ? '#c11574' : '#12b76a') : '#f79009';
+        var num = (x.terminou && falta <= 0 ? '✔ ' : '') + fmtQ(prog), lbl = 'produzido';
 
         var linhas = [['Planeado', fmtQ(x.planeado)]];
         if (x.herdado > 0) linhas.push(['Herdado · ' + escHtml(x.origens.map(function (o) { return o.rotulo; }).join(', ')), '+' + fmtQ(x.herdado), '#c11574']);
         if (x.adiantado > 0) linhas.push(['Já adiantado', '−' + fmtQ(x.adiantado), '#067647']);
         linhas.push(['Por fazer · início do turno', fmtQ(x.aFazer)]);
-        linhas.push(['Feito' + (x.decorre || (x.terminou && !x.confirmado) ? ' · Hydra ' + escHtml(horaHydra()) : ''), comecou ? fmtQ(real) : '—', '#067647']);
+        linhas.push(['Produzido' + (x.decorre || (x.terminou && !x.confirmado) ? ' · Hydra ' + escHtml(horaHydra()) : ''), comecou ? fmtQ(real) : '—', '#067647']);
+        linhas.push([x.terminou ? 'Falta' : 'Falta para o turno', faltaAgora > 0 ? fmtQ(faltaAgora) : '✔', faltaAgora > 0 ? '#c11574' : '#067647']);
         h += '<div class="c7-ring">' + c7AnelHtml(prog, x.aFazer, num, lbl, cor) + c7LinhasHtml(linhas) + '</div>';
 
         // Notas curtas
@@ -3037,6 +3039,7 @@ $(document).ready(function () {
 
         h += c7ValidacoesHtml(evt);
         h += c7SemanaKAHtml(evt);
+        h += semanaKAHtml(evt, { aberto: true, titulo: 'Saldo do KA turno a turno' });
         h += '<div class="fx-rodape">Status e quantidades calculados com o Hydra (fase de teste: ainda não gravados na lista). Status na lista: ' + escHtml(textoValidacao(evt.status) || '—') + '.</div>';
         return h;
     }
@@ -3155,7 +3158,7 @@ $(document).ready(function () {
             if (typeof v !== 'number') return '';
             return v < 0 ? '<span style="color:#8e0e62">−' + fmtQ(-v) + '</span>' : (v > 0 ? '<span style="color:#176e17">+' + fmtQ(v) + '</span>' : '<span style="color:#176e17">0 ✔</span>');
         };
-        var h = '<details class="fx-sem"' + (aberto ? ' open' : '') + '><summary>Semana do KA neste CC (' + linhas.length + ' turnos)' +
+        var h = '<details class="fx-sem"' + (aberto ? ' open' : '') + '><summary>' + (opcoes.titulo ? escHtml(opcoes.titulo) : 'Semana do KA neste CC (' + linhas.length + ' turnos)') +
                 (typeof ultimo === 'number' ? ' · saldo ' + (ultimo < 0 ? '−' + fmtQ(-ultimo) : (ultimo > 0 ? '+' + fmtQ(ultimo) : '0')) : '') + '</summary><table>' +
                 '<tr><th>Turno</th><th class="n">Plan.</th><th class="n">Feito no turno</th><th style="width:30%">Saldo do KA</th><th class="n">Saldo</th></tr>';
         linhas.forEach(function (l) {
@@ -3186,7 +3189,7 @@ $(document).ready(function () {
         if (pr.emCurso) linhas.push(['Feitos neste turno · Hydra ' + escHtml(horaHydra()), fmtQ(pr.feitoAgora), '#067647']);
         else if (recuperado > 0) linhas.push(['Já recuperado', fmtQ(recuperado), '#067647']);
         linhas.push(['Falta', pr.falta > 0 ? fmtQ(pr.falta) : '✔', pr.falta > 0 ? '#c11574' : '#067647']);
-        h += '<div class="c7-ring">' + c7AnelHtml(pr.aFazer - pr.falta, pr.aFazer, pr.falta > 0 ? fmtQ(pr.falta) : '✔', pr.falta > 0 ? (pr.emCurso ? 'a recuperar' : 'por recuperar') : 'recuperado', pr.emCurso ? '#f79009' : '#12b76a') + c7LinhasHtml(linhas) + '</div>';
+        h += '<div class="c7-ring">' + c7AnelHtml(pr.aFazer - pr.falta, pr.aFazer, (pr.falta <= 0 ? '✔ ' : '') + fmtQ(pr.aFazer - pr.falta), pr.emCurso ? 'produzido' : 'recuperado', pr.emCurso ? '#f79009' : '#12b76a') + c7LinhasHtml(linhas) + '</div>';
         h += '<table class="fx-lista">';
         pr.origens.forEach(function (o) {
             var y = o.evt.extrato;
@@ -3201,6 +3204,7 @@ $(document).ready(function () {
              ' Não passam para a semana seguinte.</div>';
         var evtRef = pr.origens[pr.origens.length - 1].evt;
         h += c7SemanaKAHtml(evtRef, { destacar: pr.origens.map(function (o) { return o.evt; }) });
+        h += semanaKAHtml(evtRef, { aberto: true, sempre: true, titulo: 'Saldo do KA turno a turno', destacar: pr.origens.map(function (o) { return o.evt; }) });
         return h;
     }
 
@@ -3219,8 +3223,10 @@ $(document).ready(function () {
         var orig = pr.origens.map(function (o) { return o.evt.extrato.rotulo + ': ' + (o.evt.extrato.porRecuperar > 0 ? '−' + fmtQ(o.evt.extrato.porRecuperar) : '✔'); }).join('\n');
         var dica = (pr.emCurso ? 'A recuperar neste turno: ' + fmtQ(pr.feitoAgora) + ' feitas\n' : '') + 'Por recuperar de:\n' + orig;
         var base = Math.max(pr.aFazer, 1);
-        var d = { fill: pr.emCurso ? [{ w: Math.min(100, 100 * (pr.aFazer - pr.falta) / base), c: 'f-cur' }] : [], chips: [], dot: pr.emCurso,
-                  num: pr.falta > 0 ? fmtQ(pr.falta) : '✔', lbl: pr.emCurso ? 'a recuperar' : 'por recuperar', cls: pr.falta > 0 ? 'n-mag' : 'n-ok' };
+        var d = pr.emCurso
+            ? { fill: [{ w: Math.min(100, 100 * (pr.aFazer - pr.falta) / base), c: 'f-cur' }], chips: [], dot: true, num: fmtQ(pr.aFazer - pr.falta), de: fmtQ(pr.aFazer),
+                lbl: pr.falta > 0 ? 'falta ' + fmtQ(pr.falta) : 'recuperado', lcls: pr.falta > 0 ? 'l-amb' : 'l-ok' }
+            : { fill: [], chips: [], dot: false, num: pr.falta > 0 ? fmtQ(pr.falta) : '✔', lbl: 'por recuperar', cls: pr.falta > 0 ? 'n-mag' : 'n-ok' };
         var falso = { title: pr.ka, tipoLista: 'PorRecuperar', prioridade: 999, area: pr.area };
         return '<div class="pp-card c7 st-porrecuperar' + (pr.emCurso ? ' em-curso' : '') + ' turno-evento" data-tipo="PorRecuperar" data-id="' + escHtml(chaveCCKA(pr.cc, pr.ka)) + '" title="' + escHtml(dica) + '">' +
                cartaoC7Html(falso, d).replace(/<div class="pp-bolas">.*?<\/div>/, '') + '</div>';
