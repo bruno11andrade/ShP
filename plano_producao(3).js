@@ -405,6 +405,20 @@
     .cel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 0 6px; }
     .c7-org { position: relative; font-size: 10.5px; font-weight: 600; color: #667085; margin-top: -1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .foco-dica { font-size: 11.5px; color: #98a2b3; margin: 2px 6px 0; }
+    .sem-selecao.it-passos { text-align: left; font-size: 13.5px; color: #344054; padding: 14px 20px; background: #f9fafb; border: 1px solid #eaecf0; border-left: 4px solid #155eef; }
+    .it-passos .it-tit { font-weight: 800; font-size: 14.5px; color: #101828; margin-bottom: 6px; } .it-passos .it-tit .fa { color: #155eef; margin-right: 6px; }
+    .it-passos ol { margin: 0 0 6px 18px; padding: 0; } .it-passos li { margin: 3px 0; line-height: 1.4; }
+    .it-passos .it-nota { font-size: 12px; color: #667085; }
+    /* Dia dividido por CC: Área como título + CC em cartão com contador (proposta C) */
+    .turnos-grid thead th.sub-area { border-bottom: none !important; text-transform: none; letter-spacing: 0; padding: 2px 2px 4px !important; }
+    .turnos-grid thead th.sub-area span { display: block; font-size: 18px; font-weight: 800; color: #101828; border-left: 4px solid #155eef; padding-left: 8px; line-height: 1.2; }
+    .turnos-grid thead th.sub-area small { font-size: 11.5px; color: #475467; font-weight: 600; margin-left: 6px; }
+    .turnos-grid thead th.sub-cc { padding: 0 0 4px !important; }
+    .turnos-grid thead th.sub-cc span { display: flex; justify-content: space-between; align-items: center; gap: 6px; background: #fff; border: 1.5px solid #344054; border-radius: 10px; padding: 5px 9px; }
+    .turnos-grid thead th.sub-cc b { font-size: 14px; color: #101828; white-space: nowrap; }
+    .turnos-grid thead th.sub-cc i { font-style: normal; font-size: 11px; font-weight: 800; color: #fff; background: #c11574; border-radius: 999px; padding: 0 7px; white-space: nowrap; }
+    .turnos-grid thead th.sub-cc i.ok { background: #12b76a; }
+    .turnos-grid thead th.sep-area { border-left: 2px dashed #98a2b3 !important; padding-left: 6px !important; }
     .turno-label .turno-simbolo { display: block; line-height: 0; margin-bottom: 4px; }
     .turno-label .turno-nome { font-size: 12.5px !important; color: #344054; }
     .turno-label .turno-horas { padding-left: 0 !important; font-size: 10.5px !important; color: #98a2b3 !important; font-weight: 500 !important; }
@@ -529,7 +543,15 @@
                 <!-- Vista semanal por turnos (áreas da lista OHF) -->
                 <div id="shiftCalendar" style="display:none;"></div>
                 <!-- Sem Centro de Custo escolhido: o calendário fica escondido -->
-                <div id="semSelecao" class="sem-selecao" style="display:none;"><i class="fa fa-hand-pointer-o"></i> Escolha um <b>Centro de Custo</b> para ver o calendário. Em baixo, o resumo da seleção.</div>
+                <div id="semSelecao" class="sem-selecao it-passos" style="display:none;">
+                    <div class="it-tit"><i class="fa fa-list-ol"></i> Como consultar o plano de produção</div>
+                    <ol>
+                        <li>Escolha a <b>Unidade</b> e/ou a <b>Área</b>: o calendário aparece logo, com todos os Centros de Custo da seleção.</li>
+                        <li><i>(Opcional)</i> Escolha um <b>Centro de Custo</b> para ver só essa máquina.</li>
+                        <li>No calendário, carregue num <b>turno</b> (à esquerda) ou num <b>dia</b> (em cima) para o ver em grande; carregue num cartão para ver o detalhe.</li>
+                    </ol>
+                    <div class="it-nota">Por baixo do calendário fica o resumo da seleção: gráfico e tabela Planeado vs Produzido por KA.</div>
+                </div>
             </div>
 
             <div class="col-md-2" style="border-left: 1px solid #e2e8f0; padding-left: 15px; margin-top: 0;">
@@ -2008,7 +2030,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-13g (popup: sem notas, validações no fim)');
+        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-13h (cabeçalho Área/CC com contador, instruções)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2764,10 +2786,29 @@ $(document).ready(function () {
                 html += '<tr>';
                 var grupos = [];
                 paresSemana.forEach(function (k) { var a = pares[k].area; if (!grupos.length || grupos[grupos.length - 1].a !== a) grupos.push({ a: a, n: 0 }); grupos[grupos.length - 1].n++; });
-                grupos.forEach(function (g) { html += '<th class="sub-area" colspan="' + g.n + '">' + escHtml(g.a) + '</th>'; });
+                grupos.forEach(function (g, gi) { html += '<th class="sub-area' + (gi ? ' sep-area' : '') + '" colspan="' + g.n + '"><span>' + escHtml(g.a) + '<small>' + g.n + ' CC</small></span></th>'; });
                 html += '</tr>';
             }
-            html += '<tr>' + paresSemana.map(function (k) { return '<th class="sub-cc">CC ' + escHtml(pares[k].cc) + '</th>'; }).join('') + '</tr>';
+            // Contador por CC (no dia e nos turnos à vista): o que está em falta ou ✔
+            var emFaltaCC = function (k) {
+                var n = 0, linhasCC = 0;
+                linhasVer.forEach(function (t) {
+                    (mapas[k][focoDia + '|' + t.chave] || []).forEach(function (e) {
+                        var y = e.extrato; if (!y) return;
+                        if (!y.terminou && !y.decorre) return;
+                        linhasCC++;
+                        if ((y.terminou && emFaltaExtrato(y) > 0) || (y.decorre && y.aFazer - y.produzido > 0)) n++;
+                    });
+                    porRecuperar.forEach(function (pr) {
+                        if (pr.dia === focoDia && pr.turno === t.chave && pr.area + '|' + pr.cc === k && pr.falta > 0) { n++; linhasCC++; }
+                    });
+                });
+                return n ? '<i>' + n + ' em falta</i>' : (linhasCC ? '<i class="ok">✔</i>' : '');
+            };
+            html += '<tr>' + paresSemana.map(function (k, i) {
+                var sep = !currentArea && i > 0 && pares[paresSemana[i - 1]].area !== pares[k].area;
+                return '<th class="sub-cc' + (sep ? ' sep-area' : '') + '"><span><b>CC ' + escHtml(pares[k].cc) + '</b>' + emFaltaCC(k) + '</span></th>';
+            }).join('') + '</tr>';
         }
         html += '</thead><tbody>';
 
