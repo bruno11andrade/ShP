@@ -1227,7 +1227,7 @@ $(document).ready(function () {
                     planeado: plan, herdado: herdado, adiantado: adiantado, aFazer: aFazer, produzido: prod,
                     origens: dividas.filter(daSemana).map(function (d) { return { rotulo: d.evt.extrato.rotulo, falta: d.falta, evt: d.evt }; }),
                     terminou: terminou, decorre: decorre, confirmado: confirmado, fonte: fonte, rotulo: rotulo, semProducao: semProducao,
-                    recuperado: 0, recuperadoEm: [], porRecuperar: 0, sobra: 0, perdoado: 0, cumprimento: null, aRecuperarEm: '',
+                    recuperado: 0, recuperadoEm: [], feitoProprio: 0, porRecuperar: 0, sobra: 0, perdoado: 0, cumprimento: null, aRecuperarEm: '',
                     ini: j.ini, fim: j.fim, dia: dia, turno: turno, faltaOriginal: 0
                 };
                 if (terminou) {
@@ -1235,6 +1235,9 @@ $(document).ready(function () {
                     x.cumprimento = base > 0 ? (adiantado + prod) / base : null;
                     // 1.º as faltas herdadas (mesma semana), 2.º o planeado desta linha
                     var disp = pagarDividas(dividas, credito + prod, rotulo, daSemana);
+                    // O que a produção deste turno fez para o seu próprio plano (a parte que pagou o
+                    // herdado conta na linha de onde veio, como recuperado)
+                    x.feitoProprio = Math.max(0, prod - Math.max(0, (credito + prod - disp) - credito));
                     credito = 0;
                     var faltaPropria = Math.max(0, plan - disp);
                     var sobra = Math.max(0, disp - plan);
@@ -2005,7 +2008,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-13d (calendário só com Unidade/Área, foco no turno/dia)');
+        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-13e (produzido repartido por ordem cronológica)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2945,7 +2948,6 @@ $(document).ready(function () {
             if (falta > 0) { d.lbl = 'em falta'; d.lcls = 'l-amb'; } else d.cls = 'n-ok';
             d.fill = [{ w: pf, c: 'f-cur' }];
         } else { d.num = '0'; d.cls = 'n-mut'; d.lbl = c.st === 'preparada' ? 'preparada' : 'por fazer'; }
-        if (c.feito > c.plan && c.plan > 0) d.chips.push({ t: '+' + fmtQ(c.feito - c.plan), c: 'ok', title: 'Produzido a mais' });
         return cartaoC7Html(evt, d);
     }
 
@@ -2955,10 +2957,9 @@ $(document).ready(function () {
         var d = { fill: [], chips: [], dot: x.decorre || (x.terminou && !x.confirmado), de: fmtQ(x.planeado) };
         var base = Math.max(x.aFazer, 1);
         if (x.terminou) {
-            var falta = emFaltaExtrato(x), real = feitoRealExtrato(x), pf = Math.min(100, 100 * real / base);
+            var falta = emFaltaExtrato(x), real = feitoRealExtrato(x), pf = Math.min(100, 100 * real / Math.max(x.planeado, 1));
             if (falta > 0) { d.num = fmtQ(real); d.lbl = 'em falta'; d.lcls = 'l-mag'; d.fill = [{ w: pf, c: 'f-ok' }, { l: pf, w: 100 - pf, c: 'f-lack' }]; }
             else { d.num = '✔ ' + fmtQ(real); d.cls = 'n-ok'; d.fill = [{ w: 100, c: 'f-ok' }]; }
-            if (x.sobra > 0) d.chips.push({ t: '+' + fmtQ(x.sobra), c: 'ok', title: 'Produzido a mais: abate nas linhas seguintes deste KA na semana' });
         } else if (x.decorre) {
             var f2 = Math.max(0, x.aFazer - x.produzido);
             d.num = fmtQ(x.produzido);
@@ -2970,8 +2971,7 @@ $(document).ready(function () {
             d.num = '0'; d.cls = 'n-mut';
             d.lbl = x.estado === 'Preparada' ? 'preparada' : 'por fazer';
         }
-                if (!x.terminou && x.adiantado > 0) d.chips.push({ t: '−' + fmtQ(x.adiantado), c: 'ok', title: 'Já adiantado nas linhas anteriores deste KA' });
-        return d;
+                return d;
     }
 
     // Cartão «calendário limpo»: KA · prioridade · bolas / número grande + etiqueta, com o
@@ -3054,8 +3054,10 @@ $(document).ready(function () {
 
     // Feito real de uma linha: o que fez no próprio turno + o que foi recuperado depois
     function feitoRealExtrato(x) {
+        // Repartido por ordem cronológica: o que o turno fez para o seu plano + o que foi
+        // recuperado depois para a falta desta linha (o que pagou herdado conta na linha de origem)
         if (!x.terminou) return x.produzido;
-        return x.produzido + Math.max(0, x.aFazer - x.produzido - emFaltaComHerdado(x) - (x.perdoado || 0));
+        return (x.feitoProprio || 0) + (x.recuperado || 0);
     }
 
     // Três números do cartão: Planeado · Por fazer (em cima) e Falta (em baixo, pintada)
@@ -3141,9 +3143,10 @@ $(document).ready(function () {
 
         // Notas curtas
         if (comecou) {
-            var depois = Math.max(0, real - x.produzido);
+            var depois = x.terminou ? (x.recuperado || 0) : 0;
             var onde = x.recuperadoEm.map(function (rr) { return rr.rotulo + ' ' + fmtQ(rr.qtd); }).join(', ');
-            if (depois > 0) h += '<div class="c7-nota ok">' + fmtQ(x.produzido) + ' feitas no próprio turno + ' + fmtQ(depois) + ' recuperadas depois' + (onde ? ' (' + escHtml(onde) + ')' : '') + '.</div>';
+            if (depois > 0) h += '<div class="c7-nota ok">' + fmtQ(x.feitoProprio || 0) + ' feitas no próprio turno + ' + fmtQ(depois) + ' recuperadas depois' + (onde ? ' (' + escHtml(onde) + ')' : '') + '.</div>';
+            if (x.terminou && x.produzido > (x.feitoProprio || 0)) h += '<div class="c7-nota">Neste turno o Hydra contou ' + fmtQ(x.produzido) + ': ' + fmtQ(x.produzido - (x.feitoProprio || 0)) + ' foram para o herdado (contam na linha de onde veio).</div>';
             if (x.terminou && x.semProducao && !depois) h += '<div class="c7-nota">Sem produção no turno.</div>';
             if (x.terminou && !x.confirmado) h += '<div class="c7-nota">Turno terminado, a confirmar no Hydra.</div>';
         }
@@ -3270,7 +3273,7 @@ $(document).ready(function () {
                     if (destacar.indexOf(e) !== -1) sel = true;
                 });
                 var cls = term ? (falta > 0 ? 'm-parc' : 'm-ok') : (dec ? 'm-cur' : 'm-fut');
-                var tit = c.linhas.map(function (e) { var y = e.extrato; return y.rotulo + ': planeado ' + fmtQ(y.planeado) + ', por fazer ' + fmtQ(y.aFazer) + (y.terminou ? ', feito ' + fmtQ(feitoRealExtrato(y)) + (y.recuperado > 0 ? ' (' + fmtQ(y.produzido) + ' no turno + ' + fmtQ(feitoRealExtrato(y) - y.produzido) + ' recuperado)' : '') : (y.decorre ? ', feito ' + fmtQ(y.produzido) : '')); }).join('\n');
+                var tit = c.linhas.map(function (e) { var y = e.extrato; return y.rotulo + ': planeado ' + fmtQ(y.planeado) + ', por fazer ' + fmtQ(y.aFazer) + (y.terminou ? ', feito ' + fmtQ(feitoRealExtrato(y)) + (y.recuperado > 0 ? ' (' + fmtQ(y.feitoProprio || 0) + ' no turno + ' + fmtQ(y.recuperado) + ' recuperado depois)' : '') : (y.decorre ? ', feito ' + fmtQ(y.produzido) : '')); }).join('\n');
                 h += '<span class="q ' + cls + (sel ? ' m-sel' : '') + '" title="' + escHtml(tit) + '"><b>' + fmtQ((term || dec) ? feito : 0) + '</b><small>plan. ' + fmtQ(plan) + '</small></span>';
             }
         });
