@@ -508,6 +508,15 @@
     .c7-op.on.pend { background: #fdb022; border-color: #fdb022; color: #4a3a00; }
     .c7-op.on.na, .c7-op.on.s-plan { background: #475467; border-color: #475467; color: #fff; }
     .c7-op.on.s-prep { background: #ef6820; border-color: #ef6820; color: #fff; }
+
+    /* Ensaio de ferramenta (E1): mesmo formato dos cartões de produção, em azul */
+    .pp-card.c7.st-ensaio { border-left-color: #2e90fa !important; }
+    .ens-ic { flex: none; width: 18px; height: 18px; border-radius: 50%; background: #2e90fa; display: inline-flex; align-items: center; justify-content: center; }
+    .c7-n b.n-ens { color: #175cd3; } .c7-n b.n-ens + small { color: #175cd3; }
+    .ens-hora { position: relative; display: inline-block; margin-top: 3px; font-size: 10.5px; font-weight: 800; letter-spacing: .3px; text-transform: uppercase; color: #175cd3; background: #eff8ff; border-radius: 6px; padding: 1px 7px; }
+    .ens-hora b { font-size: 13px; letter-spacing: 0; }
+    .legend-card.st-ensaio { border-left-color: #2e90fa !important; }
+    .legend-card .pp-tag-ensaio { background: transparent !important; color: #175cd3; }
 </style>
 
 <div class="main mt-1" style="font-family: Arial, sans-serif;">
@@ -2056,7 +2065,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão 2026-12-13j (ensaios com vários CC)');
+        console.info('Cronograma PPMS · versão 2026-12-14a (cartão do ensaio)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2975,7 +2984,7 @@ $(document).ready(function () {
     function classeCartao(evt) {
         var st = evt.tipoLista === 'Ensaio' ? 'st-ensaio' : classeStatus(evt.extrato ? evt.extrato.estado : evt.status);
         if (evt.extrato && evt.extrato.estado === 'Parcial') st = 'st-parcial';
-        var c7 = evt.tipoLista === 'Producao' || (evt.tipoLista === 'OHF' && evt.extrato);
+        var c7 = evt.tipoLista === 'Producao' || evt.tipoLista === 'Ensaio' || (evt.tipoLista === 'OHF' && evt.extrato);
         return 'pp-card ' + st + (c7 ? ' c7' : (temPrioridade(evt) ? ' com-prio' : ''));
     }
 
@@ -3426,7 +3435,21 @@ $(document).ready(function () {
     }
 
     // Conteúdo interior do cartão
+    // Cartão do ensaio (E1): como os de produção, em azul; frasco num círculo, KA, bolas
+    // (Ferramenta · Matéria-prima + BIPS), as peças em grande e a etiqueta «Ensaio · hora»
+    function ensaioCartaoHtml(evt) {
+        var bola = function (rot, v) { return '<i class="pp-bola ' + estadoValidacao(v) + '" title="' + escHtml(rot + ': ' + (textoValidacao(v) || 'por definir')) + '"></i>'; };
+        var h = '<div class="c7-h"><span class="ens-ic" title="Ensaio de ferramenta"><svg width="11" height="11" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>' +
+                '<span class="pp-ka">' + escHtml(evt.title) + '</span><div class="pp-bolas">' + bola('Ferramenta', evt.dispFerramenta) + bola('Matéria-Prima + BIPS', evt.dispMP) + '</div></div>';
+        if (origemCartao(evt)) h += '<div class="c7-org">' + escHtml(origemCartao(evt)) + '</div>';
+        var q = num(evt.qtdEnsaio);
+        h += '<div class="c7-n"><b class="n-ens">' + (q || '—') + '</b><small>pçs ensaio</small></div>';
+        h += '<span class="ens-hora">Ensaio' + (evt.horaEnsaio ? ' · <b>' + escHtml(evt.horaEnsaio) + '</b>' : '') + '</span>';
+        return h;
+    }
+
     function cartaoInnerHtml(evt) {
+        if (evt.tipoLista === 'Ensaio') return ensaioCartaoHtml(evt);
         var h = '<div class="pp-top' + (evt.tipoLista === 'Ensaio' ? ' com-icone' : '') + '"><div class="pp-ka">' +
                 (evt.continuaTurnoAnterior ? '<i class="fa fa-level-up fa-rotate-90 pp-continua" title="Continua do turno anterior"></i>' : '') +
                 escHtml(evt.title) + '</div>';
