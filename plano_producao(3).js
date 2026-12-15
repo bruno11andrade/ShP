@@ -1659,7 +1659,7 @@ $(document).ready(function () {
                 data: JSON.stringify($.extend({ __metadata: { type: tipo } }, dados)),
                 contentType: 'application/json;odata=verbose',
                 headers: { 'Accept': 'application/json;odata=verbose', 'X-RequestDigest': digest, 'IF-MATCH': '*', 'X-HTTP-Method': 'MERGE' }
-            });
+            }).fail(function (x) { if (x) x.listaNome = guid === listGuidProd ? 'Plano de Produção (OPA/OPT)' : nomeListaTurnos(guid); });
         });
     }
 
@@ -1691,7 +1691,8 @@ $(document).ready(function () {
     }
 
     function erroGravacao(x) {
-        return x && x.status === 403 ? 'Sem permissão para gravar na lista OHF.' : 'Não foi possível gravar. Tente outra vez.';
+        if (x && x.status === 403) return 'Sem permissão para gravar na lista «' + (x.listaNome || 'OHF | Plano Produção') + '».\n\nO SharePoint recusou a gravação (403). Peça permissão de edição nesta lista (Contribuir ou Editar).';
+        return 'Não foi possível gravar' + (x && x.status ? ' (erro ' + x.status + ')' : '') + '. Tente outra vez.';
     }
 
     function redesenharDepoisDeGravar(evtAbrir) {
@@ -2177,7 +2178,7 @@ $(document).ready(function () {
 
     function carregarTodasAsListas() {
         verificarPlaneamento();
-        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-15b (planeamento: dar como produzido, recuperar em, mover)');
+        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-15c (planeamento: motivo editável, erros por lista)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -3132,8 +3133,10 @@ $(document).ready(function () {
                 '<div class="plan-dlg-x">' + o.html + '</div>' +
                 (o.motivo ? '<label class="plan-dlg-l">Motivo <span>(obrigatório)</span></label><textarea id="planMotivo" rows="2" placeholder="Ex.: produção feita noutra máquina, encomenda cancelada…"></textarea>' : '') +
                 '<div class="plan-dlg-b"><button type="button" class="plan-btn" data-r="nao">Cancelar</button><button type="button" class="plan-btn pri" data-r="sim">' + escHtml(o.botao || 'Confirmar') + '</button></div></div></div>';
+        // O popup (Bootstrap) prende o foco dentro dele: sem isto não se consegue escrever no motivo
+        $(document).off('focusin.bs.modal');
         $('body').append(h);
-        if (o.motivo) $('#planMotivo').focus();
+        if (o.motivo) setTimeout(function () { $('#planMotivo').focus(); }, 50);
         $('#planDlg').on('click', '[data-r]', function () {
             var sim = $(this).attr('data-r') === 'sim', motivo = $.trim($('#planMotivo').val() || '');
             if (sim && o.motivo && !motivo) { $('#planMotivo').addClass('erro').focus(); return; }
