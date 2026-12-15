@@ -1163,6 +1163,7 @@ $(document).ready(function () {
     // Planeamento (lista «Contactos Planeamento»): definidos aqui, antes do carregamento arrancar
     var LISTA_PLANEAMENTO = '6F7B5C1F-8626-4448-A5BF-112C736A11D0', COLUNA_CONTA_PLANEAMENTO = 'Conta_x0020_ShP';
     var ehPlaneamento = false, modoPlaneamento = false, arrasto = null;
+    var PUBLICAR_CRONOGRAMA, pubBloqueada, pubAtiva, pubPendente, pubTemporizador;   // (ver «Publicação oficial»)
     var porRecuperar = [];               // saldos sem linha seguinte (cartões «por recuperar»)
     var saldoTurnoSemPlano = {};         // 'CC|KA|dia|turno' -> saldo do KA depois de um turno sem plano
 
@@ -1199,6 +1200,7 @@ $(document).ready(function () {
         });
         var agora = moment();
         Object.keys(grupos).forEach(function (k) { extratoCCKA(grupos[k], agora); });
+        agendarPublicacao();
     }
 
     // Paga o que está por recuperar (o mais antigo primeiro); devolve o que sobra
@@ -1320,6 +1322,9 @@ $(document).ready(function () {
                     // O que a produção deste turno fez para o seu próprio plano (a parte que pagou o
                     // herdado conta na linha de onde veio, como recuperado)
                     x.feitoProprio = Math.max(0, prod - Math.max(0, (credito + prod - disp) - credito));
+                    // Para o mosaico: o que esta linha tem feito, por ordem cronológica (inclui o
+                    // adiantado de turnos anteriores), até ao planeado
+                    x.alocadoBase = Math.min(plan, disp);
                     credito = 0;
                     var faltaPropria = Math.max(0, plan - disp);
                     var sobra = Math.max(0, disp - plan);
@@ -1362,6 +1367,7 @@ $(document).ready(function () {
                     // se esta linha (e as anteriores) já não tiverem nada em falta: no turno a
                     // decorrer conta o que já foi feito; nos turnos por começar assume-se que fazem
                     // o que têm a fazer
+                    x.alocadoBase = Math.min(plan, Math.max(0, adiantado + (decorre ? prod : 0)));
                     credito = Math.max(0, adiantado + (decorre ? prod : 0) - plan - herdado);
                 }
             });
@@ -2132,6 +2138,11 @@ $(document).ready(function () {
         c.fecho = tem('Fecho_x0020_Planeamento'); c.fechoMotivo = tem('Motivo_x0020_Fecho');
         c.fechoPor = tem('Fecho_x0020_Por'); c.fechoData = tem('Data_x0020_Fecho');
         c.recEm = tem('Recuperar_x0020_Em'); c.recTurno = tem('Recuperar_x0020_Turno');
+        // Publicação oficial (o cronograma gravado em cada linha)
+        c.pub = { porFazer: tem('Por_x0020_Fazer_x0020_Turno'), herdado: tem('Herdado'), adiantado: tem('Adiantado'), falta: tem('Falta_x0020_Turno'),
+                  recuperado: tem('Recuperado'), cumprimento: tem('Cumprimento'), estadoFalta: tem('Estado_x0020_Falta'), origem: tem('Origem_x0020_Herdado'),
+                  confirmado: tem('Hydra_x0020_Confirmado'), publicado: tem('Publicado_x0020_Em') };
+        console.info('Lista ' + lt.nome + ': publicação do cronograma ' + (c.pub.publicado ? 'ativa (' + Object.keys(c.pub).filter(function (k) { return c.pub[k]; }).length + ' de 10 colunas)' : 'desligada (falta a coluna Publicado Em)'));
         console.info('Lista ' + lt.nome + ': planeamento · fecho manual ' + (c.fecho && c.fechoMotivo ? 'sim' : 'não') + ' · recuperar em ' + (c.recEm && c.recTurno ? 'sim' : 'não'));
         console.info('Lista ' + lt.nome + ': colunas Hydra ' + (c.hydra ? 'encontradas' : 'NÃO encontradas (Hydra_x0020_desde / Qtd_x0020_Hydra_x0020_turno)') +
                      ' · Prioridade ' + (c.prioridade ? 'sim' : 'não') + ' · QtdTotalDia ' + (c.qtdTotalDia ? 'sim' : 'não'));
@@ -2140,7 +2151,8 @@ $(document).ready(function () {
     // Colunas do planeamento de uma lista por turnos (só se existirem): ID -> valores
     function obterPlaneamentoLista(lt) {
         var d = $.Deferred(), c = lt.colunas;
-        var sel = ['ID', c.fecho, c.fechoMotivo, c.fechoData, c.recEm, c.recTurno].filter(Boolean);
+        var colsPub = c.pub ? Object.keys(c.pub).map(function (k) { return c.pub[k]; }).filter(Boolean) : [];
+        var sel = ['ID', c.fecho, c.fechoMotivo, c.fechoData, c.recEm, c.recTurno].concat(colsPub).filter(Boolean);
         if (sel.length === 1 && !c.fechoPor) { d.resolve({}); return d.promise(); }
         var url = site + "/_api/web/lists(guid'" + lt.guid + "')/items?$select=" + sel.join(',') +
                   (c.fechoPor ? ',' + c.fechoPor + '/Title,' + c.fechoPor + 'Id&$expand=' + c.fechoPor : '') + '&$top=5000';
@@ -2153,7 +2165,8 @@ $(document).ready(function () {
                     motivo: c.fechoMotivo ? String(x[c.fechoMotivo] || '') : '', por: por,
                     data: c.fechoData ? (x[c.fechoData] || '') : '',
                     recEm: c.recEm && x[c.recEm] ? moment(x[c.recEm]).format('YYYY-MM-DD') : '',
-                    recTurno: c.recTurno && x[c.recTurno] ? normalizarTurno(x[c.recTurno]) : ''
+                    recTurno: c.recTurno && x[c.recTurno] ? normalizarTurno(x[c.recTurno]) : '',
+                    pub: colsPub.reduce(function (o, k) { o[k] = x[k]; return o; }, {})
                 };
             });
             d.resolve(m);
@@ -2178,7 +2191,7 @@ $(document).ready(function () {
 
     function carregarTodasAsListas() {
         verificarPlaneamento();
-        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-15c (planeamento: motivo editável, erros por lista)');
+        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-15d (publicação oficial + mosaicos com adiantado)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2335,6 +2348,7 @@ $(document).ready(function () {
                 allEvents[allEvents.length - 1].unidade = unidadesOHF[String(value.ID)] || '';
                 var pl = planOHF[String(value.ID)];
                 if (pl) {
+                    allEvents[allEvents.length - 1].pub = pl.pub || {};
                     allEvents[allEvents.length - 1].fecho = pl.fecho ? { sim: true, motivo: pl.motivo, por: pl.por, data: pl.data } : null;
                     allEvents[allEvents.length - 1].recuperarEm = pl.recEm && pl.recTurno ? { dia: pl.recEm, turno: pl.recTurno } : null;
                 }
@@ -3266,6 +3280,111 @@ $(document).ready(function () {
     }
 
 
+    // ================= Publicação oficial: gravar o cronograma nas listas por turnos =================
+    // Cada página aberta grava, em segundo plano, o que mudou nas linhas a partir de EXTRATO_INICIO:
+    // Status calculado (Em curso / Produzido / Parcial), Qtd Produzida (turno fechado no Hydra) e as
+    // colunas da publicação. Linhas Interrompido não são tocadas. Sem permissão (403) pára.
+    var PUBLICAR_CRONOGRAMA = true;
+    var pubBloqueada = false, pubAtiva = false, pubPendente = false, pubTemporizador = null;
+
+    function agendarPublicacao() {
+        if (!PUBLICAR_CRONOGRAMA || pubBloqueada) return;
+        clearTimeout(pubTemporizador);
+        pubTemporizador = setTimeout(publicarCronograma, 3000);
+    }
+
+    function estadoFaltaPub(x) {
+        if (x.fechoManual) return 'Fechada planeamento';
+        if (x.porRecuperar > 0) return x.semanaFechada ? 'Semana fechada' : ((x.aRecuperarEm || x.recuperarEm) ? 'A recuperar' : 'Por recuperar');
+        if (x.faltaOriginal > 0) return x.fechadoPor ? 'Fechada 85%' : 'Recuperada';
+        if (x.perdoado > 0) return 'Fechada 85%';
+        return 'Sem falta';
+    }
+
+    // Valores a publicar numa linha (nomes internos), ou null se ainda não há nada a publicar
+    function valoresPublicacao(evt) {
+        var x = evt.extrato, c = colunasPlan(evt).pub || {};
+        if (!x || !c.publicado || x.dia < EXTRATO_INICIO || !(x.terminou || x.decorre)) return null;
+        if (x.terminou && !x.confirmado) return null;          // espera pelo fecho (Closed) no Hydra
+        var d = {}, n = function (k, v) { if (c[k]) d[c[k]] = Math.round(v || 0); };
+        n('porFazer', x.aFazer); n('herdado', x.herdado); n('adiantado', x.adiantado);
+        n('falta', x.terminou ? x.porRecuperar : Math.max(0, x.aFazer - x.produzido));
+        n('recuperado', x.recuperado);
+        if (c.cumprimento) d[c.cumprimento] = x.cumprimento === null || x.cumprimento === undefined ? null : Math.round(100 * x.cumprimento);
+        if (c.estadoFalta) d[c.estadoFalta] = x.terminou ? estadoFaltaPub(x) : null;
+        if (c.origem) d[c.origem] = x.origens.length ? x.origens.map(function (o) { return o.rotulo + ': ' + fmtQ(o.falta); }).join('\n') : null;
+        if (c.confirmado) d[c.confirmado] = !!x.confirmado;
+        if (textoValidacao(evt.status).toLowerCase() !== 'interrompido') {
+            var st = x.terminou ? x.estado : (x.estado === 'Em curso' ? 'Em curso' : null);
+            if (st === 'Produzido' || st === 'Parcial' || st === 'Em curso') d.Status = st;
+        }
+        if (x.terminou && x.confirmado && x.fonte === 'hydra') d.Qtd_x0020_Produzida = Math.round(x.produzido || 0);
+        return d;
+    }
+
+    function valorAtualPub(evt, campo) {
+        if (campo === 'Status') return textoValidacao(evt.status);
+        if (campo === 'Qtd_x0020_Produzida') return evt.qtdProduzida;
+        return evt.pub ? evt.pub[campo] : undefined;
+    }
+    function iguaisPub(a, b) {
+        var n = function (v) {
+            if (v === null || v === undefined || v === '') return '';
+            if (v === true || v === false) return v ? '1' : '0';
+            if (typeof v === 'string' && /^(true|false)$/i.test(v)) return /true/i.test(v) ? '1' : '0';
+            if (!isNaN(parseFloat(v)) && isFinite(v)) return String(Math.round(parseFloat(v)));
+            return String(v).replace(/\r\n/g, '\n').trim();
+        };
+        return n(a) === n(b);
+    }
+
+    function publicarCronograma() {
+        if (pubBloqueada) return;
+        if (pubAtiva) { pubPendente = true; return; }
+        var fila = [];
+        allEvents.forEach(function (evt) {
+            if (evt.tipoLista !== 'OHF') return;
+            var alvo = valoresPublicacao(evt);
+            if (!alvo) return;
+            var dif = {};
+            Object.keys(alvo).forEach(function (k) { if (!iguaisPub(alvo[k], valorAtualPub(evt, k))) dif[k] = alvo[k]; });
+            if (!Object.keys(dif).length) return;
+            dif[colunasPlan(evt).pub.publicado] = new Date().toISOString();
+            fila.push({ evt: evt, dados: dif });
+        });
+        if (!fila.length) return;
+        pubAtiva = true;
+        var feitas = 0, i = 0;
+        (function seguinte() {
+            if (i >= fila.length || pubBloqueada) {
+                pubAtiva = false;
+                console.info('Publicação do cronograma: ' + feitas + ' linha(s) atualizada(s) nas listas.');
+                if (pubPendente) { pubPendente = false; agendarPublicacao(); }
+                return;
+            }
+            var it = fila[i++];
+            gravarOHF(it.evt, it.dados).done(function () {
+                feitas++;
+                var e = it.evt; e.pub = e.pub || {};
+                Object.keys(it.dados).forEach(function (k) {
+                    if (k === 'Status') e.status = it.dados[k];
+                    else if (k === 'Qtd_x0020_Produzida') e.qtdProduzida = it.dados[k];
+                    else e.pub[k] = it.dados[k];
+                });
+                setTimeout(seguinte, 150);
+            }).fail(function (x) {
+                if (x && x.status === 403) {
+                    pubBloqueada = true;
+                    console.warn('Publicação do cronograma parada: sem permissão de edição na lista «' + (x.listaNome || '') + '» (403).');
+                } else {
+                    console.warn('Publicação do cronograma: não foi possível gravar a linha ' + it.evt.id + ' (' + (x && x.status) + ').', x && x.responseText);
+                }
+                setTimeout(seguinte, 150);
+            });
+        })();
+    }
+
+
     $('#shiftCalendar').on('click', '.turno-evento', function () {
         var id = String($(this).attr('data-id'));
         var tipo = $(this).attr('data-tipo');
@@ -3412,18 +3531,23 @@ $(document).ready(function () {
         var d = { fill: [], chips: [], dot: x.decorre || (x.terminou && !x.confirmado), de: fmtQ(x.planeado) };
         var base = Math.max(x.aFazer, 1);
         if (x.terminou) {
-            var falta = emFaltaExtrato(x), real = feitoRealExtrato(x), pf = Math.min(100, 100 * real / Math.max(x.planeado, 1));
+            var falta = emFaltaExtrato(x), real = Math.min(x.planeado, (x.alocadoBase || 0) + (x.recuperado || 0)), pf = Math.min(100, 100 * real / Math.max(x.planeado, 1));
             if (falta > 0) { d.num = fmtQ(real); d.lbl = 'em falta'; d.lcls = 'l-mag'; d.fill = [{ w: pf, c: 'f-ok' }, { l: pf, w: 100 - pf, c: 'f-lack' }]; }
             else { d.num = '✔ ' + fmtQ(real); d.cls = 'n-ok'; d.fill = [{ w: 100, c: 'f-ok' }]; }
             if (x.fechoManual) { d.lbl = 'fecho planeamento'; d.lcls = 'l-ok'; }
             else if (x.recuperarEm && falta > 0) { d.lbl = 'em falta → ' + rotuloCurto(rotuloTurno(x.recuperarEm.dia, x.recuperarEm.turno)); }
         } else if (x.decorre) {
-            var f2 = Math.max(0, x.aFazer - x.produzido);
-            d.num = fmtQ(x.produzido);
+            var f2 = Math.max(0, x.aFazer - x.produzido), al = x.alocadoBase || 0;
+            d.num = (f2 > 0 ? '' : '✔ ') + fmtQ(al);
             if (f2 > 0) { d.lbl = 'em falta'; d.lcls = 'l-amb'; } else d.cls = 'n-ok';
-            d.fill = [{ w: Math.min(100, 100 * x.produzido / base), c: 'f-cur' }];
-        } else if (x.aFazer <= 0 && x.adiantado > 0) {
-            d.num = '0'; d.cls = 'n-mut'; d.lbl = 'já adiantado'; d.lcls = 'l-ok';
+            d.fill = [{ w: Math.min(100, 100 * al / Math.max(x.planeado, 1)), c: 'f-cur' }];
+        } else if (x.aFazer <= 0 && x.planeado > 0) {
+            // Já coberto pelo adiantado (produção de turnos anteriores): aparece como feito
+            d.num = '✔ ' + fmtQ(x.alocadoBase || x.planeado); d.cls = 'n-ok'; d.fill = [{ w: 100, c: 'f-ok' }]; d.lbl = 'adiantado'; d.lcls = 'l-ok';
+        } else if ((x.alocadoBase || 0) > 0) {
+            // Parte coberta pelo adiantado: o resto ainda está por fazer
+            d.num = fmtQ(x.alocadoBase); d.fill = [{ w: Math.min(100, 100 * x.alocadoBase / Math.max(x.planeado, 1)), c: 'f-ok' }];
+            d.lbl = x.estado === 'Preparada' ? 'preparada' : 'por fazer';
         } else {
             d.num = '0'; d.cls = 'n-mut';
             d.lbl = x.estado === 'Preparada' ? 'preparada' : 'por fazer';
