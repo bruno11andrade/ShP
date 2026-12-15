@@ -537,6 +537,31 @@
     .ens-hora b { font-size: 13px; letter-spacing: 0; }
     .legend-card.st-ensaio { border-left-color: #2e90fa !important; }
     .legend-card .pp-tag-ensaio { background: transparent !important; color: #175cd3; }
+
+    /* Planeamento: modo de arrastar, janelas e secção do popup */
+    .plan-modo { border: 1.5px solid #155eef; color: #155eef; background: #fff; border-radius: 8px; padding: 3px 11px; font-weight: 700; font-size: 12.5px; margin-right: 10px; cursor: pointer; }
+    .plan-modo.on { background: #155eef; color: #fff; }
+    #shiftCalendar.modo-plan .turno-evento[draggable="true"] { cursor: grab; outline: 1.5px dashed #84adff; outline-offset: 1px; }
+    #shiftCalendar.modo-plan td.turno-celula.drop-ok { box-shadow: inset 0 0 0 2px #12b76a !important; background: #ecfdf3 !important; }
+    #shiftCalendar.modo-plan td.turno-celula.drop-sobre { box-shadow: inset 0 0 0 3px #067647 !important; background: #d1fadf !important; }
+    .plan-dlg-fundo { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(16,24,40,.45); z-index: 2000; display: flex; align-items: center; justify-content: center; }
+    .plan-dlg { width: 440px; max-width: 92vw; background: #fff; border-radius: 16px; box-shadow: 0 24px 48px -12px rgba(16,24,40,.35); padding: 18px 20px; font-size: 13.5px; color: #344054; }
+    .plan-dlg-t { font-size: 17px; font-weight: 800; color: #101828; margin-bottom: 8px; }
+    .plan-dlg-x { line-height: 1.5; }
+    .plan-dlg-l { display: block; font-weight: 700; margin: 12px 0 4px; } .plan-dlg-l span { font-weight: 500; color: #98a2b3; }
+    .plan-dlg textarea { width: 100%; border: 1px solid #d0d5dd; border-radius: 8px; padding: 6px 8px; font-size: 13px; }
+    .plan-dlg textarea.erro { border-color: #f04438; box-shadow: 0 0 0 3px rgba(240,68,56,.15); }
+    .plan-dlg-b { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    .plan-btn { border: 1px solid #d0d5dd; background: #fff; color: #344054; border-radius: 8px; padding: 5px 12px; font-weight: 700; font-size: 12.5px; cursor: pointer; }
+    .plan-btn.pri { background: #155eef; border-color: #155eef; color: #fff; }
+    .plan-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2100; background: #101828; color: #fff; border-radius: 12px; padding: 10px 14px; font-size: 13px; display: flex; gap: 12px; align-items: center; box-shadow: 0 12px 24px rgba(16,24,40,.3); }
+    .plan-toast .plan-btn { background: transparent; color: #84caff; border-color: #475467; }
+    .plan-sec .plan-linha { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; font-size: 13px; color: #475467; }
+    .plan-sec .plan-l { font-weight: 700; color: #344054; }
+    .plan-sec select { border: 1px solid #d0d5dd; border-radius: 8px; padding: 4px 6px; font-size: 12.5px; }
+    .plan-sec .plan-dica { font-size: 11.5px; color: #98a2b3; }
+    .plan-sec .plan-fechado { background: #ecfdf3; color: #067647; border-radius: 10px; padding: 8px 10px; font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+    .plan-sec .plan-fechado span { font-weight: 500; color: #344054; }
 </style>
 
 <div class="main mt-1" style="font-family: Arial, sans-serif;">
@@ -1135,6 +1160,9 @@ $(document).ready(function () {
     var NOME_TURNO = { Noite: 'Noite', Manha: 'Manhã', Tarde: 'Tarde' };
     var hydraFechado = {};               // chave Hydra -> true (turno Closed)
     var hydraTurnosCCKA = {};            // 'CC|KA' -> { 'dia|turno': true }
+    // Planeamento (lista «Contactos Planeamento»): definidos aqui, antes do carregamento arrancar
+    var LISTA_PLANEAMENTO = '6F7B5C1F-8626-4448-A5BF-112C736A11D0', COLUNA_CONTA_PLANEAMENTO = 'Conta_x0020_ShP';
+    var ehPlaneamento = false, modoPlaneamento = false, arrasto = null;
     var porRecuperar = [];               // saldos sem linha seguinte (cartões «por recuperar»)
     var saldoTurnoSemPlano = {};         // 'CC|KA|dia|turno' -> saldo do KA depois de um turno sem plano
 
@@ -1236,6 +1264,9 @@ $(document).ready(function () {
                 }
             }
             var daSemana = function (d) { return d.semana === semana; };
+            // Falta com «recuperar em» marcado pelo planeamento: só entra a partir desse turno
+            var chaveAqui = chaveSlot(dia, turno);
+            var paraEsta = function (d) { return d.semana === semana && (!d.destino || chaveAqui >= d.destino); };
             var j = janelaTurno(dia, turno);
             var terminou = !agora.isBefore(j.fim);
             var decorre = !terminou && !agora.isBefore(j.ini);
@@ -1270,13 +1301,13 @@ $(document).ready(function () {
             linhas.forEach(function (e, idx) {
                 var plan = parseFloat(e.qtdPlan); if (isNaN(plan)) plan = 0;
                 // Só herda as faltas da mesma semana; as de semanas anteriores ficam «por recuperar»
-                var herdado = somaDividas(dividas, daSemana), adiantado = credito;
+                var herdado = somaDividas(dividas, paraEsta), adiantado = credito;
                 var aFazer = Math.max(0, plan + herdado - adiantado);
                 var prod = idx === linhas.length - 1 ? P : Math.min(P, aFazer);
                 P -= prod;
                 var x = e.extrato = {
                     planeado: plan, herdado: herdado, adiantado: adiantado, aFazer: aFazer, produzido: prod,
-                    origens: dividas.filter(daSemana).map(function (d) { return { rotulo: d.evt.extrato.rotulo, falta: d.falta, evt: d.evt }; }),
+                    origens: dividas.filter(paraEsta).map(function (d) { return { rotulo: d.evt.extrato.rotulo, falta: d.falta, evt: d.evt }; }),
                     terminou: terminou, decorre: decorre, confirmado: confirmado, fonte: fonte, rotulo: rotulo, semProducao: semProducao,
                     recuperado: 0, recuperadoEm: [], feitoProprio: 0, porRecuperar: 0, sobra: 0, perdoado: 0, cumprimento: null, aRecuperarEm: '',
                     ini: j.ini, fim: j.fim, dia: dia, turno: turno, faltaOriginal: 0
@@ -1285,24 +1316,36 @@ $(document).ready(function () {
                     var base = plan + herdado;
                     x.cumprimento = base > 0 ? (adiantado + prod) / base : null;
                     // 1.º as faltas herdadas (mesma semana), 2.º o planeado desta linha
-                    var disp = pagarDividas(dividas, credito + prod, rotulo, daSemana);
+                    var disp = pagarDividas(dividas, credito + prod, rotulo, paraEsta);
                     // O que a produção deste turno fez para o seu próprio plano (a parte que pagou o
                     // herdado conta na linha de onde veio, como recuperado)
                     x.feitoProprio = Math.max(0, prod - Math.max(0, (credito + prod - disp) - credito));
                     credito = 0;
                     var faltaPropria = Math.max(0, plan - disp);
                     var sobra = Math.max(0, disp - plan);
-                    if (base === 0 || x.cumprimento >= EXTRATO_CUMPRIDO) {
+                    if (e.fecho && e.fecho.sim) {
+                        // Dado como produzido pelo planeamento: a falta desta linha desaparece
                         x.estado = 'Produzido';
-                        x.perdoado = faltaPropria + somaDividas(dividas, daSemana);   // diferença que não transita
+                        x.fechoManual = e.fecho;
+                        x.perdoado = faltaPropria;
+                    } else if (base === 0 || x.cumprimento >= EXTRATO_CUMPRIDO) {
+                        x.estado = 'Produzido';
+                        x.perdoado = faltaPropria + somaDividas(dividas, paraEsta);   // diferença que não transita
                         dividas.forEach(function (d) {
-                            if (!daSemana(d)) return;
+                            if (!paraEsta(d)) return;
                             d.evt.extrato.porRecuperar = 0; d.evt.extrato.fechadoPor = rotulo; d.evt.extrato.estado = 'Produzido'; d.falta = 0;
                         });
                         limparDividas(dividas);
                     } else {
                         x.estado = 'Parcial';
-                        if (faltaPropria > 0) { x.porRecuperar = faltaPropria; x.faltaOriginal = faltaPropria; dividas.push({ evt: e, falta: faltaPropria, semana: semana }); }
+                        if (faltaPropria > 0) {
+                            x.porRecuperar = faltaPropria; x.faltaOriginal = faltaPropria;
+                            // «Recuperar em» (planeamento): só conta a partir desse turno, na mesma semana
+                            var dest = e.recuperarEm && semanaDe(e.recuperarEm.dia) === semana && chaveSlot(e.recuperarEm.dia, e.recuperarEm.turno) > chaveAqui
+                                ? chaveSlot(e.recuperarEm.dia, e.recuperarEm.turno) : '';
+                            x.recuperarEm = dest ? e.recuperarEm : null;
+                            dividas.push({ evt: e, falta: faltaPropria, semana: semana, destino: dest });
+                        }
                     }
                     // 3.º o que sobra fica adiantado (só para esta semana)
                     x.sobra = sobra;
@@ -1313,7 +1356,7 @@ $(document).ready(function () {
                     var preparada = textoValidacao(e.status).toLowerCase() === 'preparada';
                     x.estado = decorre && prod > 0 ? 'Em curso' : (preparada ? 'Preparada' : 'Planeado');
                     // Previsão: esta linha faz o que tem a fazer; as faltas da mesma semana ficam com ela
-                    dividas.forEach(function (d) { if (daSemana(d)) { d.evt.extrato.aRecuperarEm = rotulo; d.falta = 0; } });
+                    dividas.forEach(function (d) { if (paraEsta(d)) { d.evt.extrato.aRecuperarEm = rotulo; d.falta = 0; } });
                     limparDividas(dividas);
                     // Só desconta na linha seguinte do CC + KA se o saldo ficar positivo, ou seja,
                     // se esta linha (e as anteriores) já não tiverem nada em falta: no turno a
@@ -1331,19 +1374,36 @@ $(document).ready(function () {
         for (var di = dividas.length - 1; di >= 0; di--) {
             if (dividas[di].semana !== semanaAtual) { dividas[di].evt.extrato.semanaFechada = true; dividas.splice(di, 1); }
         }
-        if (dividas.length || recAgora) {
-            var origens = recAgora ? recAgora.origens : dividas.map(function (d) { return { evt: d.evt, falta: d.falta }; });
-            var falta = recAgora ? recAgora.falta : somaDividas(dividas);
+        var chaveAtual = chaveSlot(atual.dia, atual.turno), marcadas = {};
+        var agoraD = dividas.filter(function (d) {
+            if (d.destino && d.destino > chaveAtual) { (marcadas[d.destino] = marcadas[d.destino] || []).push(d); return false; }
+            return true;
+        });
+        Object.keys(marcadas).forEach(function (k) {
+            var lst = marcadas[k], re = lst[0].evt.recuperarEm, f = somaDividas(lst);
+            porRecuperar.push({
+                cc: g.cc, ka: g.ka, area: lst[0].evt.area, dia: re.dia, turno: re.turno, aFazer: f, falta: f, emCurso: false, feitoAgora: 0,
+                origens: lst.map(function (d) { return { evt: d.evt, falta: d.falta }; }), seguinte: '', marcado: true,
+                uid: chaveCCKA(g.cc, g.ka) + '|' + re.dia + '|' + re.turno
+            });
+        });
+        if (agoraD.length || recAgora) {
+            var origens = recAgora ? recAgora.origens : agoraD.map(function (d) { return { evt: d.evt, falta: d.falta }; });
+            var falta = recAgora ? recAgora.falta : somaDividas(agoraD);
             // Linha seguinte do KA nesta semana que já conta com estas peças (se houver)
             var seguinte = '';
             origens.forEach(function (o) { if (!seguinte && o.evt.extrato.aRecuperarEm) seguinte = o.evt.extrato.aRecuperarEm; });
             porRecuperar.push({
                 cc: g.cc, ka: g.ka, area: origens[0].evt.area, dia: atual.dia, turno: atual.turno,
                 aFazer: recAgora ? recAgora.antes : falta, falta: falta,
-                emCurso: !!recAgora, feitoAgora: recAgora ? recAgora.feito : 0, origens: origens, seguinte: seguinte
+                emCurso: !!recAgora, feitoAgora: recAgora ? recAgora.feito : 0, origens: origens, seguinte: seguinte,
+                uid: chaveCCKA(g.cc, g.ka) + '|' + atual.dia + '|' + atual.turno
             });
         }
     }
+
+    // Chave ordenável de um turno: «AAAA-MM-DD|n» (n = 0 Noite, 1 Manhã, 2 Tarde)
+    function chaveSlot(dia, turno) { return dia + '|' + ORDEM_TURNO[turno]; }
 
     // Dia e turno reais de uma data/hora (Noite 23:00–06:00 conta para o dia seguinte)
     function turnoReal(dataHora) {
@@ -1582,7 +1642,7 @@ $(document).ready(function () {
         if (!campos) return dados;
         var out = {};
         Object.keys(dados).forEach(function (k) {
-            if (campos[k]) out[k] = dados[k];
+            if (campos[k] || (/Id$/.test(k) && campos[k.replace(/Id$/, '')])) out[k] = dados[k];
             else console.warn('A lista ' + nomeListaTurnos(guid) + ' não tem a coluna ' + k + ': valor não gravado.');
         });
         return out;
@@ -2066,8 +2126,38 @@ $(document).ready(function () {
         c.prioridade = primeira(['Prioridade']);
         c.qtdTotalDia = primeira(['QtdTotalDia']);
         c.hydra = !!(campos['Hydra_x0020_desde'] && campos['Qtd_x0020_Hydra_x0020_turno']);
+        // Planeamento: fecho manual («dar como produzido») e «recuperar em»
+        var tem = function (n) { return campos[n] ? n : null; };
+        c.fecho = tem('Fecho_x0020_Planeamento'); c.fechoMotivo = tem('Motivo_x0020_Fecho');
+        c.fechoPor = tem('Fecho_x0020_Por'); c.fechoData = tem('Data_x0020_Fecho');
+        c.recEm = tem('Recuperar_x0020_Em'); c.recTurno = tem('Recuperar_x0020_Turno');
+        console.info('Lista ' + lt.nome + ': planeamento · fecho manual ' + (c.fecho && c.fechoMotivo ? 'sim' : 'não') + ' · recuperar em ' + (c.recEm && c.recTurno ? 'sim' : 'não'));
         console.info('Lista ' + lt.nome + ': colunas Hydra ' + (c.hydra ? 'encontradas' : 'NÃO encontradas (Hydra_x0020_desde / Qtd_x0020_Hydra_x0020_turno)') +
                      ' · Prioridade ' + (c.prioridade ? 'sim' : 'não') + ' · QtdTotalDia ' + (c.qtdTotalDia ? 'sim' : 'não'));
+    }
+
+    // Colunas do planeamento de uma lista por turnos (só se existirem): ID -> valores
+    function obterPlaneamentoLista(lt) {
+        var d = $.Deferred(), c = lt.colunas;
+        var sel = ['ID', c.fecho, c.fechoMotivo, c.fechoData, c.recEm, c.recTurno].filter(Boolean);
+        if (sel.length === 1 && !c.fechoPor) { d.resolve({}); return d.promise(); }
+        var url = site + "/_api/web/lists(guid'" + lt.guid + "')/items?$select=" + sel.join(',') +
+                  (c.fechoPor ? ',' + c.fechoPor + '/Title,' + c.fechoPor + 'Id&$expand=' + c.fechoPor : '') + '&$top=5000';
+        lerTodasAsPaginas(url).done(function (r) {
+            var m = {};
+            (r || []).forEach(function (x) {
+                var por = c.fechoPor && x[c.fechoPor] ? (x[c.fechoPor].Title || '') : '';
+                m[String(x.ID)] = {
+                    fecho: c.fecho ? (x[c.fecho] === true || String(x[c.fecho]).toLowerCase() === 'sim' || x[c.fecho] === 1) : false,
+                    motivo: c.fechoMotivo ? String(x[c.fechoMotivo] || '') : '', por: por,
+                    data: c.fechoData ? (x[c.fechoData] || '') : '',
+                    recEm: c.recEm && x[c.recEm] ? moment(x[c.recEm]).format('YYYY-MM-DD') : '',
+                    recTurno: c.recTurno && x[c.recTurno] ? normalizarTurno(x[c.recTurno]) : ''
+                };
+            });
+            d.resolve(m);
+        }).fail(function (xhr) { console.warn('Colunas do planeamento da lista ' + lt.nome + ' não lidas:', xhr && xhr.status); d.resolve({}); });
+        return d.promise();
     }
 
     function carregarListaTurnos(lt) {
@@ -2077,15 +2167,17 @@ $(document).ready(function () {
                 obterLista(urlListaTurnos(lt), lt.nome),
                 obterOHFHydra(lt.guid),
                 obterOpcoesAreaOHF(lt.guid),
-                obterUnidades(lt.guid)
-            ).then(function (itens, extra, opcoes, unidades) {
-                return { lt: lt, itens: itens || [], extra: extra || [], opcoes: opcoes || [], unidades: unidades || {} };
+                obterUnidades(lt.guid),
+                obterPlaneamentoLista(lt)
+            ).then(function (itens, extra, opcoes, unidades, plan) {
+                return { lt: lt, itens: itens || [], extra: extra || [], opcoes: opcoes || [], unidades: unidades || {}, plan: plan || {} };
             });
         });
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-15a (sem barra lateral do SharePoint)');
+        verificarPlaneamento();
+        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-15b (planeamento: dar como produzido, recuperar em, mover)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2194,7 +2286,7 @@ $(document).ready(function () {
 
             // Listas por turnos (OHF, OSP & OSR, ...): todas com as mesmas colunas
             listasTurnos.forEach(function (L) {
-            var guidLista = L.lt.guid, col = L.lt.colunas, unidadesOHF = L.unidades, extraOHF = {};
+            var guidLista = L.lt.guid, col = L.lt.colunas, unidadesOHF = L.unidades, extraOHF = {}, planOHF = L.plan || {};
             L.extra.forEach(function (x) { extraOHF[String(x.ID)] = x; });
             $.each(L.itens, function (index, value) {
                 if (!value.Data) return;
@@ -2240,6 +2332,11 @@ $(document).ready(function () {
                 });
                 aplicarHydraOHF(allEvents[allEvents.length - 1]);
                 allEvents[allEvents.length - 1].unidade = unidadesOHF[String(value.ID)] || '';
+                var pl = planOHF[String(value.ID)];
+                if (pl) {
+                    allEvents[allEvents.length - 1].fecho = pl.fecho ? { sim: true, motivo: pl.motivo, por: pl.por, data: pl.data } : null;
+                    allEvents[allEvents.length - 1].recuperarEm = pl.recEm && pl.recTurno ? { dia: pl.recEm, turno: pl.recTurno } : null;
+                }
 
                 if (areaBruta && campoCC) {
                     registarAreaCC(areaBruta, campoCC, true, unidadesOHF[String(value.ID)] || '');
@@ -2811,7 +2908,9 @@ $(document).ready(function () {
                 });
                 (mapas[k][ds + '|' + chaveT] || []).forEach(function (evt) {
                     if (evt.grupoEnsaio && evt.ccs && evt.ccs.length > 1) { if (vistosE[evt.grupoEnsaio]) return; vistosE[evt.grupoEnsaio] = true; }
-                    h += '<div class="' + classeCartao(evt) + ' turno-evento" data-tipo="' + evt.tipoLista + '" data-id="' + escHtml(evt.uid || evt.id) + '" title="Ver detalhes">' + cartaoInnerHtml(evt) + '</div>';
+                    var arr = modoPlaneamento && ehPlaneamento && tipoArrasto(evt);
+                    h += '<div class="' + classeCartao(evt) + ' turno-evento' + (arr ? ' arr-' + arr : '') + '" data-tipo="' + evt.tipoLista + '" data-id="' + escHtml(evt.uid || evt.id) + '"' +
+                         (arr ? ' draggable="true" title="Arraste para ' + (arr === 'mover' ? 'mudar de dia / turno' : 'escolher onde recuperar a falta') + '"' : ' title="Ver detalhes"') + '>' + cartaoInnerHtml(evt) + '</div>';
                 });
             });
             return h;
@@ -2871,11 +2970,11 @@ $(document).ready(function () {
                 var cls = 'turno-celula ' + t.classe + (ds === hoje ? ' hoje' : '') + (ds === agoraT.dia && t.chave === agoraT.turno ? ' agora' : '') + (focoTurno || focoDia ? ' maxi' : '');
                 if (porCC) {
                     semOrigemCartao = true;
-                    paresSemana.forEach(function (k) { html += '<td class="' + cls + '">' + cartoes(ds, t.chave, [k]) + '</td>'; });
+                    paresSemana.forEach(function (k) { html += '<td class="' + cls + '" data-dia="' + ds + '" data-turno="' + t.chave + '" data-cc="' + escHtml(pares[k].cc) + '">' + cartoes(ds, t.chave, [k]) + '</td>'; });
                     semOrigemCartao = false;
                 } else {
                     var c = cartoes(ds, t.chave);
-                    html += '<td class="' + cls + '">' + (focoDia ? '<div class="cel-grid">' + c + '</div>' : c) + '</td>';
+                    html += '<td class="' + cls + '" data-dia="' + ds + '" data-turno="' + t.chave + '"' + (currentCC ? ' data-cc="' + escHtml(currentCC) + '"' : '') + '>' + (focoDia ? '<div class="cel-grid">' + c + '</div>' : c) + '</td>';
                 }
             });
             html += '</tr>';
@@ -2883,7 +2982,9 @@ $(document).ready(function () {
         html += '</tbody></table>';
         if (!focoTurno && !focoDia) html += '<div class="foco-dica">Dica: carregue num turno (à esquerda) ou num dia (em cima) para ver só esse turno ou esse dia.</div>';
 
-        $('#shiftCalendar').html(html);
+        $('#shiftCalendar').html(html).toggleClass('modo-plan', modoPlaneamento && ehPlaneamento);
+        botaoModoPlaneamento();
+        if (modoPlaneamento && ehPlaneamento) $('#shiftCalendar .foco-dica').text('Modo planeamento: arraste uma linha por começar para mudar de dia/turno, ou uma falta (Parcial, Por recuperar, A recuperar) para o turno onde a quer recuperar. As células verdes aceitam o mosaico.');
         ajustarKA($('#shiftCalendar'));
     }
 
@@ -2900,11 +3001,273 @@ $(document).ready(function () {
         agendarGraficoKA();
     });
 
+    // ================= Planeamento: acesso, «dar como produzido», «recuperar em», mover =================
+    // Quem pode: contas (ou grupos) da lista «Contactos Planeamento» (coluna Conta ShP) e os
+    // administradores do site
+
+    function verificarPlaneamento() {
+        var uid = (typeof _spPageContextInfo !== 'undefined' && _spPageContextInfo.userId) ? parseInt(_spPageContextInfo.userId, 10) : null;
+        if (!uid) return;
+        var ids = function (v) { return v && v.results ? v.results : (v === null || v === undefined ? [] : [v]); };
+        var pedir = function (url) {
+            var d = $.Deferred();
+            $.ajax({ url: url, headers: { Accept: 'application/json;odata=verbose' } }).done(function (r) { d.resolve(r && r.d); }).fail(function () { d.resolve(null); });
+            return d.promise();
+        };
+        $.when(pedir(site + "/_api/web/lists(guid'" + LISTA_PLANEAMENTO + "')/items?$select=" + COLUNA_CONTA_PLANEAMENTO + 'Id&$top=5000'),
+               pedir(site + '/_api/web/currentuser/groups?$select=Id'),
+               pedir(site + '/_api/web/currentuser?$select=IsSiteAdmin')).done(function (c, g, a) {
+            var permitidos = {};
+            ((c && c.results) || []).forEach(function (it) { ids(it[COLUNA_CONTA_PLANEAMENTO + 'Id']).forEach(function (i) { permitidos[i] = true; }); });
+            var meus = ((g && g.results) || []).map(function (x) { return x.Id; });
+            ehPlaneamento = !!permitidos[uid] || meus.some(function (i) { return permitidos[i]; }) || !!(a && a.IsSiteAdmin);
+            console.info('Planeamento: ' + (ehPlaneamento ? 'utilizador com acesso (Contactos Planeamento)' : 'sem acesso às funções de planeamento'));
+            if (ehPlaneamento && haSelecao() && modoTurnos()) renderShiftCalendar();
+        });
+    }
+
+    function colunasPlan(evt) { return listaTurnos(evt.listGuid).colunas; }
+    function podeFecho(evt) { var c = colunasPlan(evt); return !!(c.fecho && c.fechoMotivo); }
+    function podeRecEm(evt) { var c = colunasPlan(evt); return !!(c.recEm && c.recTurno); }
+    function evtPorUid(uid) { return allEvents.filter(function (e) { return e.tipoLista === 'OHF' && String(e.uid || e.id) === String(uid); })[0]; }
+
+    // O que se pode arrastar no modo planeamento
+    function tipoArrasto(evt) {
+        if (!evt || evt.tipoLista !== 'OHF' || !evt.extrato) return '';
+        var x = evt.extrato;
+        if (!x.terminou && !x.decorre) return 'mover';                               // ainda por começar: muda de dia / turno
+        if (x.terminou && x.porRecuperar > 0 && podeRecEm(evt)) return 'recuperar';   // falta: escolher onde recuperar
+        return '';
+    }
+    function origensPR(pr) { return pr.origens.map(function (o) { return o.evt; }).filter(function (e) { return e.extrato && e.extrato.porRecuperar > 0; }); }
+    function podeRecuperarPR(pr) { var o = origensPR(pr); return o.length > 0 && podeRecEm(o[0]); }
+
+    // Turnos válidos para «recuperar em»: a partir do turno atual (e depois da falta), na mesma semana
+    function slotsRecuperar(origens) {
+        if (!origens.length) return [];
+        var atual = turnoReal(moment()), chAtual = chaveSlot(atual.dia, atual.turno);
+        var ult = origens.reduce(function (a, e) { var k = chaveSlot(e.extrato.dia, e.extrato.turno); return k > a ? k : a; }, '');
+        var sem = semanaDe(origens[0].extrato.dia), ini = moment(origens[0].extrato.dia, 'YYYY-MM-DD').startOf('isoWeek'), out = [];
+        for (var i = 0; i < 7; i++) {
+            var dia = ini.clone().add(i, 'days').format('YYYY-MM-DD');
+            TURNOS.forEach(function (t) {
+                var k = chaveSlot(dia, t.chave);
+                if (semanaDe(dia) === sem && k > ult && k >= chAtual) out.push({ dia: dia, turno: t.chave, rotulo: rotuloTurno(dia, t.chave) });
+            });
+        }
+        return out;
+    }
+
+    // Gravar várias linhas (uma de cada vez) e redesenhar
+    function gravarVarias(itens) {
+        var d = $.Deferred(), i = 0;
+        (function seg() {
+            if (i >= itens.length) { d.resolve(); return; }
+            var it = itens[i++];
+            gravarOHF(it.evt, it.dados).done(function () { if (it.depois) it.depois(); seg(); }).fail(function (x) { d.reject(x); });
+        })();
+        return d.promise();
+    }
+    function aposGravarPlan(texto, anular) {
+        $('#modalDetalhes').modal('hide');
+        redesenharDepoisDeGravar(null);
+        toastPlan(texto, anular);
+    }
+
+    function dadosRecuperar(evt, re) {
+        var c = colunasPlan(evt), d = {};
+        d[c.recEm] = re ? moment(re.dia, 'YYYY-MM-DD').toISOString() : null;
+        d[c.recTurno] = re ? obterTurno(re.turno).nome : null;
+        return d;
+    }
+    function aplicarRecuperar(origens, re) {
+        var antes = origens.map(function (e) { return { evt: e, re: e.recuperarEm }; });
+        return gravarVarias(origens.map(function (e) { return { evt: e, dados: dadosRecuperar(e, re), depois: function () { e.recuperarEm = re; } }; }))
+            .done(function () {
+                aposGravarPlan(re ? 'Falta marcada para recuperar em ' + rotuloTurno(re.dia, re.turno) + '.' : 'A falta volta a seguir a ordem automática.', function () {
+                    gravarVarias(antes.map(function (a) { return { evt: a.evt, dados: dadosRecuperar(a.evt, a.re), depois: function () { a.evt.recuperarEm = a.re; } }; }))
+                        .done(function () { aposGravarPlan('Alteração anulada.'); }).fail(function (x) { alert(erroGravacao(x)); });
+                });
+            }).fail(function (x) { alert(erroGravacao(x)); });
+    }
+
+    function dadosFecho(evt, sim, motivo) {
+        var c = colunasPlan(evt), d = {};
+        d[c.fecho] = !!sim;
+        d[c.fechoMotivo] = sim ? motivo : '';
+        if (c.fechoData) d[c.fechoData] = sim ? new Date().toISOString() : null;
+        if (c.fechoPor) d[c.fechoPor + 'Id'] = sim ? parseInt(_spPageContextInfo.userId, 10) : null;
+        return d;
+    }
+    function aplicarFecho(origens, sim, motivo) {
+        var quem = (typeof _spPageContextInfo !== 'undefined' && _spPageContextInfo.userDisplayName) || '';
+        var antes = origens.map(function (e) { return { evt: e, f: e.fecho }; });
+        return gravarVarias(origens.map(function (e) {
+            return { evt: e, dados: dadosFecho(e, sim, motivo), depois: function () { e.fecho = sim ? { sim: true, motivo: motivo, por: quem, data: new Date().toISOString() } : null; } };
+        })).done(function () {
+            aposGravarPlan(sim ? 'Dado como produzido (' + origens.length + (origens.length === 1 ? ' turno' : ' turnos') + ').' : 'Fecho anulado.', function () {
+                gravarVarias(antes.map(function (a) { return { evt: a.evt, dados: dadosFecho(a.evt, !!a.f, a.f ? a.f.motivo : ''), depois: function () { a.evt.fecho = a.f; } }; }))
+                    .done(function () { aposGravarPlan('Alteração anulada.'); }).fail(function (x) { alert(erroGravacao(x)); });
+            });
+        }).fail(function (x) { alert(erroGravacao(x)); });
+    }
+
+    function aplicarMover(evt, dia, turno) {
+        var antes = { dia: evt.start, turno: evt.turno };
+        var grava = function (d, t) {
+            var dados = { Data: moment(d, 'YYYY-MM-DD').toISOString(), Turno: obterTurno(t).nome };
+            return gravarOHF(evt, dados).done(function () { evt.start = d; evt.dataOriginal = dados.Data; evt.turno = t; });
+        };
+        return grava(dia, turno).done(function () {
+            aposGravarPlan(evt.title + ' passou para ' + rotuloTurno(dia, turno) + '.', function () {
+                grava(antes.dia, antes.turno).done(function () { aposGravarPlan('Alteração anulada.'); }).fail(function (x) { alert(erroGravacao(x)); });
+            });
+        }).fail(function (x) { alert(erroGravacao(x)); });
+    }
+
+    // Janela de confirmação (com motivo obrigatório, se pedido)
+    function confirmarPlan(o) {
+        $('#planDlg').remove();
+        var h = '<div id="planDlg" class="plan-dlg-fundo"><div class="plan-dlg"><div class="plan-dlg-t">' + escHtml(o.titulo) + '</div>' +
+                '<div class="plan-dlg-x">' + o.html + '</div>' +
+                (o.motivo ? '<label class="plan-dlg-l">Motivo <span>(obrigatório)</span></label><textarea id="planMotivo" rows="2" placeholder="Ex.: produção feita noutra máquina, encomenda cancelada…"></textarea>' : '') +
+                '<div class="plan-dlg-b"><button type="button" class="plan-btn" data-r="nao">Cancelar</button><button type="button" class="plan-btn pri" data-r="sim">' + escHtml(o.botao || 'Confirmar') + '</button></div></div></div>';
+        $('body').append(h);
+        if (o.motivo) $('#planMotivo').focus();
+        $('#planDlg').on('click', '[data-r]', function () {
+            var sim = $(this).attr('data-r') === 'sim', motivo = $.trim($('#planMotivo').val() || '');
+            if (sim && o.motivo && !motivo) { $('#planMotivo').addClass('erro').focus(); return; }
+            $('#planDlg').remove();
+            if (sim) o.ok(motivo);
+        });
+    }
+
+    function toastPlan(texto, anular) {
+        $('#planToast').remove();
+        $('body').append('<div id="planToast" class="plan-toast"><span>' + escHtml(texto) + '</span>' + (anular ? '<button type="button" class="plan-btn">Anular</button>' : '') + '</div>');
+        var t = setTimeout(function () { $('#planToast').fadeOut(300, function () { $(this).remove(); }); }, 9000);
+        if (anular) $('#planToast button').on('click', function () { clearTimeout(t); $('#planToast').remove(); anular(); });
+    }
+
+    // Secção «Planeamento» dos popups (linha Parcial / cartão Por recuperar ou A recuperar)
+    function planeamentoFichaHtml(origens) {
+        if (!ehPlaneamento || !origens.length) return '';
+        var e0 = origens[0];
+        var h = '<div class="c7-sec plan-sec"><h4>Planeamento</h4>';
+        var fechadas = origens.filter(function (e) { return e.fecho && e.fecho.sim; });
+        if (fechadas.length) {
+            var f = fechadas[0].fecho;
+            h += '<div class="plan-fechado">✔ Dado como produzido pelo planeamento' + (f.por ? ' · ' + escHtml(f.por) : '') + (f.data ? ' · ' + escHtml(moment(f.data).format('DD/MM HH:mm')) : '') +
+                 (f.motivo ? '<br><span>Motivo: ' + escHtml(f.motivo) + '</span>' : '') + '</div>' +
+                 '<button type="button" class="plan-btn plan-anular" data-uids="' + escHtml(fechadas.map(function (e) { return e.uid || e.id; }).join(',')) + '">Anular fecho</button>';
+            return h + '</div>';
+        }
+        var abertas = origens.filter(function (e) { return e.extrato && e.extrato.porRecuperar > 0; });
+        if (!abertas.length) return '';
+        var uids = abertas.map(function (e) { return e.uid || e.id; }).join(',');
+        var falta = abertas.reduce(function (a, e) { return a + e.extrato.porRecuperar; }, 0);
+        if (podeFecho(e0)) h += '<div class="plan-linha"><button type="button" class="plan-btn pri plan-fechar" data-uids="' + escHtml(uids) + '">Dar como produzido</button>' +
+                                '<span>A falta de ' + fmtQ(falta) + ' desaparece' + (abertas.length > 1 ? ' (' + abertas.length + ' turnos)' : '') + '.</span></div>';
+        if (podeRecEm(e0)) {
+            var slots = slotsRecuperar(abertas), atualRe = abertas[0].recuperarEm;
+            h += '<div class="plan-linha"><span class="plan-l">Recuperar em</span><select class="plan-rec-sel">' +
+                 '<option value="">Automático (próxima linha deste KA)</option>' +
+                 slots.map(function (sl) { var v = sl.dia + '|' + sl.turno; return '<option value="' + v + '"' + (atualRe && atualRe.dia + '|' + atualRe.turno === v ? ' selected' : '') + '>' + escHtml(sl.rotulo) + '</option>'; }).join('') +
+                 '</select><button type="button" class="plan-btn plan-rec" data-uids="' + escHtml(uids) + '">Aplicar</button></div>' +
+                 '<div class="plan-dica">Também pode arrastar o mosaico para o turno onde quer recuperar (botão «Modo planeamento»).</div>';
+        }
+        if (!podeFecho(e0) && !podeRecEm(e0)) h += '<div class="plan-dica">A lista ainda não tem as colunas do planeamento (Fecho Planeamento, Motivo Fecho, Recuperar Em, Recuperar Turno).</div>';
+        return h + '</div>';
+    }
+
+    $(document).on('click', '.plan-fechar', function () {
+        var origens = String($(this).attr('data-uids')).split(',').map(evtPorUid).filter(Boolean);
+        if (!origens.length) return;
+        var falta = origens.reduce(function (a, e) { return a + (e.extrato ? e.extrato.porRecuperar : 0); }, 0);
+        confirmarPlan({ titulo: 'Dar como produzido', motivo: true, botao: 'Dar como produzido',
+            html: '<b>' + escHtml(origens[0].title) + '</b> · CC ' + escHtml(origens[0].cc) + '<br>' + origens.map(function (e) { return escHtml(e.extrato.rotulo) + ': falta ' + fmtQ(e.extrato.porRecuperar); }).join('<br>') +
+                  '<br><br>A falta de <b>' + fmtQ(falta) + '</b> desaparece (não passa para outras linhas nem fica por recuperar).',
+            ok: function (motivo) { aplicarFecho(origens, true, motivo); } });
+    });
+    $(document).on('click', '.plan-anular', function () {
+        var origens = String($(this).attr('data-uids')).split(',').map(evtPorUid).filter(Boolean);
+        if (!origens.length) return;
+        confirmarPlan({ titulo: 'Anular o fecho do planeamento', botao: 'Anular fecho', html: 'A falta volta a contar (herdado ou por recuperar).', ok: function () { aplicarFecho(origens, false, ''); } });
+    });
+    $(document).on('click', '.plan-rec', function () {
+        var origens = String($(this).attr('data-uids')).split(',').map(evtPorUid).filter(Boolean);
+        if (!origens.length) return;
+        var v = $(this).siblings('.plan-rec-sel').val(), re = v ? { dia: v.split('|')[0], turno: v.split('|')[1] } : null;
+        aplicarRecuperar(origens, re);
+    });
+
+    // Botão «Modo planeamento» na barra do calendário
+    function botaoModoPlaneamento() {
+        if (!ehPlaneamento) return;
+        $('#calToolbar .cal-toolbar-dir').prepend('<button type="button" id="btnModoPlan" class="plan-modo' + (modoPlaneamento ? ' on' : '') + '" title="Arrastar mosaicos: linhas por começar mudam de dia/turno; faltas escolhem onde recuperar">' +
+            '✎ Modo planeamento' + (modoPlaneamento ? ' · ligado' : '') + '</button>');
+    }
+    $(document).on('click', '#btnModoPlan', function () { modoPlaneamento = !modoPlaneamento; renderShiftCalendar(); });
+
+    // Arrastar e largar (só no modo planeamento)
+    function infoArrasto(el) {
+        var $c = $(el), tipo = $c.attr('data-tipo'), id = String($c.attr('data-id'));
+        if (tipo === 'PorRecuperar') {
+            var pr = porRecuperar.filter(function (p) { return (p.uid || chaveCCKA(p.cc, p.ka)) === id; })[0];
+            return pr && podeRecuperarPR(pr) ? { modo: 'recuperar', origens: origensPR(pr), cc: pr.cc } : null;
+        }
+        var evt = allEvents.filter(function (x) { return x.tipoLista === tipo && String(x.uid || x.id) === id; })[0], m = tipoArrasto(evt);
+        return m ? { modo: m, evt: evt, origens: m === 'recuperar' ? [evt] : [], cc: evt.cc } : null;
+    }
+    function alvoValido(a, $td) {
+        if (!a) return false;
+        var dia = $td.attr('data-dia'), turno = $td.attr('data-turno'), cc = $td.attr('data-cc');
+        if (!dia || !ORDEM_TURNO.hasOwnProperty(turno)) return false;
+        if (cc && String(cc) !== String(a.cc)) return false;
+        var atual = turnoReal(moment()), k = chaveSlot(dia, turno);
+        if (a.modo === 'mover') return k >= chaveSlot(atual.dia, atual.turno) && !(dia === a.evt.start && turno === a.evt.turno);
+        return slotsRecuperar(a.origens).some(function (sl) { return sl.dia === dia && sl.turno === turno; });
+    }
+    $('#shiftCalendar').on('dragstart', '.turno-evento[draggable="true"]', function (ev) {
+        arrasto = infoArrasto(this);
+        try { ev.originalEvent.dataTransfer.setData('text', 'ppms'); ev.originalEvent.dataTransfer.effectAllowed = 'move'; } catch (e2) { /* navegadores antigos */ }
+        var a = arrasto;
+        $('#shiftCalendar td.turno-celula').each(function () { $(this).toggleClass('drop-ok', alvoValido(a, $(this))); });
+    });
+    $('#shiftCalendar').on('dragend', '.turno-evento', function () { arrasto = null; $('#shiftCalendar td.turno-celula').removeClass('drop-ok drop-sobre'); });
+    $('#shiftCalendar').on('dragover', 'td.turno-celula', function (ev) {
+        if (!arrasto || !$(this).hasClass('drop-ok')) return;
+        ev.preventDefault();
+        $('#shiftCalendar td.drop-sobre').not(this).removeClass('drop-sobre');
+        $(this).addClass('drop-sobre');
+    });
+    $('#shiftCalendar').on('drop', 'td.turno-celula', function (ev) {
+        ev.preventDefault();
+        var a = arrasto, $td = $(this); arrasto = null;
+        $('#shiftCalendar td.turno-celula').removeClass('drop-ok drop-sobre');
+        if (!a || !alvoValido(a, $td)) return;
+        largarEm(a, $td.attr('data-dia'), $td.attr('data-turno'));
+    });
+    function largarEm(a, dia, turno) {
+        var rot = rotuloTurno(dia, turno);
+        if (a.modo === 'mover') {
+            confirmarPlan({ titulo: 'Mudar a linha de turno', botao: 'Mudar',
+                html: '<b>' + escHtml(a.evt.title) + '</b> · CC ' + escHtml(a.evt.cc) + ' · ' + fmtQ(parseFloat(a.evt.qtdPlan) || 0) + ' pçs<br>' + escHtml(a.evt.extrato.rotulo) + ' → <b>' + escHtml(rot) + '</b>',
+                ok: function () { aplicarMover(a.evt, dia, turno); } });
+        } else {
+            var f = a.origens.reduce(function (x, e) { return x + e.extrato.porRecuperar; }, 0);
+            confirmarPlan({ titulo: 'Recuperar a falta noutro turno', botao: 'Recuperar aí',
+                html: '<b>' + escHtml(a.origens[0].title) + '</b> · CC ' + escHtml(a.cc) + '<br>Falta de <b>' + fmtQ(f) + '</b> (' + a.origens.map(function (e) { return escHtml(e.extrato.rotulo); }).join(', ') + ')<br>vai ser recuperada em <b>' + escHtml(rot) + '</b>.',
+                ok: function () { aplicarRecuperar(a.origens, { dia: dia, turno: turno }); } });
+        }
+    }
+
+
     $('#shiftCalendar').on('click', '.turno-evento', function () {
         var id = String($(this).attr('data-id'));
         var tipo = $(this).attr('data-tipo');
         if (tipo === 'PorRecuperar') {
-            var pr = porRecuperar.filter(function (p) { return chaveCCKA(p.cc, p.ka) === id; })[0];
+            var pr = porRecuperar.filter(function (p) { return (p.uid || chaveCCKA(p.cc, p.ka)) === id; })[0];
             if (pr) abrirPorRecuperar(pr);
             return;
         }
@@ -3049,6 +3412,8 @@ $(document).ready(function () {
             var falta = emFaltaExtrato(x), real = feitoRealExtrato(x), pf = Math.min(100, 100 * real / Math.max(x.planeado, 1));
             if (falta > 0) { d.num = fmtQ(real); d.lbl = 'em falta'; d.lcls = 'l-mag'; d.fill = [{ w: pf, c: 'f-ok' }, { l: pf, w: 100 - pf, c: 'f-lack' }]; }
             else { d.num = '✔ ' + fmtQ(real); d.cls = 'n-ok'; d.fill = [{ w: 100, c: 'f-ok' }]; }
+            if (x.fechoManual) { d.lbl = 'fecho planeamento'; d.lcls = 'l-ok'; }
+            else if (x.recuperarEm && falta > 0) { d.lbl = 'em falta → ' + rotuloCurto(rotuloTurno(x.recuperarEm.dia, x.recuperarEm.turno)); }
         } else if (x.decorre) {
             var f2 = Math.max(0, x.aFazer - x.produzido);
             d.num = fmtQ(x.produzido);
@@ -3234,6 +3599,7 @@ $(document).ready(function () {
         h += semanaKAHtml(evt, { aberto: true, titulo: 'Saldo do KA turno a turno' });
         h += '<div class="fx-rodape">Status e quantidades calculados com o Hydra (fase de teste: ainda não gravados na lista). Status na lista: ' + escHtml(textoValidacao(evt.status) || '—') + '.</div>';
         h += c7ValidacoesHtml(evt);
+        if (x.terminou && (x.porRecuperar > 0 || x.fechoManual)) h += planeamentoFichaHtml([evt]);
         return h;
     }
 
@@ -3427,6 +3793,7 @@ $(document).ready(function () {
         var evtRef = pr.origens[pr.origens.length - 1].evt;
         h += c7SemanaKAHtml(evtRef, { destacar: pr.origens.map(function (o) { return o.evt; }) });
         h += semanaKAHtml(evtRef, { aberto: true, sempre: true, titulo: 'Saldo do KA turno a turno', destacar: pr.origens.map(function (o) { return o.evt; }) });
+        h += planeamentoFichaHtml(origensPR(pr));
         return h;
     }
 
@@ -3448,9 +3815,9 @@ $(document).ready(function () {
         var d = pr.emCurso
             ? { fill: [{ w: Math.min(100, 100 * (pr.aFazer - pr.falta) / base), c: 'f-cur' }], chips: [], dot: true, num: fmtQ(pr.aFazer - pr.falta), de: fmtQ(pr.aFazer),
                 lbl: pr.falta > 0 ? 'em falta' : 'recuperado', lcls: pr.falta > 0 ? 'l-amb' : 'l-ok' }
-            : { fill: [], chips: [], dot: false, num: pr.falta > 0 ? fmtQ(pr.falta) : '✔', lbl: 'por recuperar', cls: pr.falta > 0 ? 'n-mag' : 'n-ok' };
+            : { fill: [], chips: [], dot: false, num: pr.falta > 0 ? fmtQ(pr.falta) : '✔', lbl: pr.marcado ? 'recuperar aqui' : 'por recuperar', cls: pr.falta > 0 ? 'n-mag' : 'n-ok' };
         var falso = { title: pr.ka, tipoLista: 'PorRecuperar', prioridade: 999, area: pr.area, cc: pr.cc };
-        return '<div class="pp-card c7 st-porrecuperar' + (pr.emCurso ? ' em-curso' : '') + ' turno-evento" data-tipo="PorRecuperar" data-id="' + escHtml(chaveCCKA(pr.cc, pr.ka)) + '" title="' + escHtml(dica) + '">' +
+        return '<div class="pp-card c7 st-porrecuperar' + (pr.emCurso ? ' em-curso' : '') + ' turno-evento" data-tipo="PorRecuperar" data-id="' + escHtml(pr.uid || chaveCCKA(pr.cc, pr.ka)) + '"' + (modoPlaneamento && ehPlaneamento && podeRecuperarPR(pr) ? ' draggable="true"' : '') + ' title="' + escHtml(dica) + '">' +
                cartaoC7Html(falso, d).replace(/<div class="pp-bolas">.*?<\/div>/, '') + '</div>';
     }
 
