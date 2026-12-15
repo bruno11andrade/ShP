@@ -32,6 +32,26 @@
         display: none !important;
     }
 
+    /* 2b. Ocultar a barra lateral esquerda nativa do SharePoint (Quick Launch: caminhos e
+           ligações) e dar essa largura à página. O logótipo fica invisível mas a ocupar o seu
+           lugar, para a linha do título manter a altura (o acerto .main mais abaixo continua certo).
+           Para voltar a mostrar o logótipo, apagar a regra de #siteIcon. */
+    #sideNavBox,
+    #s4-leftpanel,
+    .ms-core-sideNavBox-removeLeftMargin #sideNavBox {
+        display: none !important;
+    }
+    #contentBox,
+    #s4-leftpanel ~ #MSO_ContentTable,
+    .ms-core-sideNavBox-removeLeftMargin {
+        margin-left: 20px !important;
+    }
+    #siteIcon,
+    .ms-siteicon-a,
+    .ms-siteicon-img {
+        visibility: hidden !important;
+    }
+
     /* 3. Ocultar apenas o TEXTO do título nativo do SharePoint (usamos agora o nosso próprio
           título, mais abaixo). Importante: NÃO escondemos o contentor/linha à volta (ex:
           #s4-titlerow, .ms-titleArea), porque esse contentor também tem o logótipo da barra
@@ -2065,7 +2085,7 @@ $(document).ready(function () {
     }
 
     function carregarTodasAsListas() {
-        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-14a (cartão do ensaio)');
+        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-15a (sem barra lateral do SharePoint)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
