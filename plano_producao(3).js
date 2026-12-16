@@ -1111,7 +1111,6 @@ $(document).ready(function () {
         indiceHydra = {};
         hydraFechado = {};
         hydraTurnosCCKA = {};
-        hydraNomes = {};
         hydraAte = null;
         (itens || []).forEach(function (h) {
             var turno = turnoHydra(h.TShift);
@@ -1120,7 +1119,6 @@ $(document).ready(function () {
             var k = chaveHydra(h.Workplace, h.Title, dia, turno);
             var q = parseFloat(h.Total_x0020_good_x0020_quantity);
             indiceHydra[k] = (indiceHydra[k] || 0) + (isNaN(q) ? 0 : q);
-            if (!hydraNomes[k]) hydraNomes[k] = { cc: String(h.Workplace || '').trim(), ka: String(h.Title || '').trim() };
             // Turno fechado no Hydra: só então a quantidade é a final (100% fiável)
             if (/closed/i.test(String(h.Status || ''))) hydraFechado[k] = true;
             if (turno !== 'Total') {
@@ -1167,11 +1165,8 @@ $(document).ready(function () {
     var LISTA_PLANEAMENTO = '6F7B5C1F-8626-4448-A5BF-112C736A11D0', COLUNA_CONTA_PLANEAMENTO = 'Conta_x0020_ShP';
     var ehPlaneamento = false, modoPlaneamento = false, arrasto = null;
     var PUBLICAR_CRONOGRAMA, pubBloqueada, pubAtiva, pubPendente, pubTemporizador;   // (ver «Publicação oficial»)
-    // Produção sem plano gravada nas listas das ordens (linhas «Sem Plano»): definido aqui, antes do carregamento
-    var semPlanoItens = {};              // chave Hydra -> [ { id, guid, qtd } ] (linhas Sem Plano = Sim)
-    var hydraDaLista = {};               // chave Hydra -> true (valor de uma linha Sem Plano; já não está no Hydra SQL)
-    var hydraNomes = {};                 // chave Hydra -> { cc, ka } (como vêm do Hydra)
-    var semPlanoAtivo = false, semPlanoBloqueado = false;
+    var semPlanoSemLinha = 0;            // turnos sem plano de CC + KA sem nenhuma linha na semana
+    var hydraDaLista = {};               // chave Hydra -> true (turno sem plano lido da coluna Turnos Sem Plano; já não está no Hydra SQL)
     var porRecuperar = [];               // saldos sem linha seguinte (cartões «por recuperar»)
     var saldoTurnoSemPlano = {};         // 'CC|KA|dia|turno' -> saldo do KA depois de um turno sem plano
 
@@ -1207,7 +1202,10 @@ $(document).ready(function () {
             (grupos[k] = grupos[k] || { chave: k, cc: e.cc, ka: e.title, linhas: [] }).linhas.push(e);
         });
         var agora = moment();
-        Object.keys(grupos).forEach(function (k) { extratoCCKA(grupos[k], agora); });
+        var semLinhaAntes = semPlanoSemLinha; semPlanoSemLinha = 0;
+        Object.keys(grupos).forEach(function (k) { extratoCCKA(grupos[k], agora); associarSemPlano(grupos[k]); });
+        if (semPlanoSemLinha && semPlanoSemLinha !== semLinhaAntes)
+            console.info('Produção sem plano: ' + semPlanoSemLinha + ' turno(s) de CC + KA sem nenhuma linha planeada na semana (não registados).');
         agendarPublicacao();
     }
 
@@ -2148,17 +2146,13 @@ $(document).ready(function () {
         c.fecho = tem('Fecho_x0020_Planeamento'); c.fechoMotivo = tem('Motivo_x0020_Fecho');
         c.fechoPor = tem('Fecho_x0020_Por'); c.fechoData = tem('Data_x0020_Fecho');
         c.recEm = tem('Recuperar_x0020_Em'); c.recTurno = tem('Recuperar_x0020_Turno');
-        // Produção sem plano: linhas criadas pelo cronograma (Qtd Planeada 0, Sem Plano = Sim)
-        c.semPlano = tem('Sem_x0020_Plano');
-        c.qtdPlanCol = primeira(['Qtd_x0020_Planeada', 'Quantidade_x0020_Planeada']);
-        c.qtdProdCol = primeira(['Qtd_x0020_Produzida', 'Quantidade_x0020_Produzida']);
         // Publicação oficial (o cronograma gravado em cada linha)
         c.pub = { porFazer: tem('Por_x0020_Fazer_x0020_Turno'), herdado: tem('Herdado'), adiantado: tem('Adiantado'), falta: tem('Falta_x0020_Turno'),
                   recuperado: tem('Recuperado'), cumprimento: tem('Cumprimento'), estadoFalta: tem('Estado_x0020_Falta'), origem: tem('Origem_x0020_Herdado'),
-                  confirmado: tem('Hydra_x0020_Confirmado'), publicado: tem('Publicado_x0020_Em') };
-        console.info('Lista ' + lt.nome + ': publicação do cronograma ' + (c.pub.publicado ? 'ativa (' + Object.keys(c.pub).filter(function (k) { return c.pub[k]; }).length + ' de 10 colunas)' : 'desligada (falta a coluna Publicado Em)'));
-        console.info('Lista ' + lt.nome + ': planeamento · fecho manual ' + (c.fecho && c.fechoMotivo ? 'sim' : 'não') + ' · recuperar em ' + (c.recEm && c.recTurno ? 'sim' : 'não') +
-                     ' · produção sem plano ' + (c.semPlano ? 'sim' : 'não (falta a coluna Sem Plano)'));
+                  confirmado: tem('Hydra_x0020_Confirmado'), publicado: tem('Publicado_x0020_Em'),
+                  qtdSemPlano: tem('Qtd_x0020_Sem_x0020_Plano'), turnosSemPlano: tem('Turnos_x0020_Sem_x0020_Plano') };
+        console.info('Lista ' + lt.nome + ': publicação do cronograma ' + (c.pub.publicado ? 'ativa (' + Object.keys(c.pub).filter(function (k) { return c.pub[k]; }).length + ' de 12 colunas)' : 'desligada (falta a coluna Publicado Em)'));
+        console.info('Lista ' + lt.nome + ': planeamento · fecho manual ' + (c.fecho && c.fechoMotivo ? 'sim' : 'não') + ' · recuperar em ' + (c.recEm && c.recTurno ? 'sim' : 'não'));
         console.info('Lista ' + lt.nome + ': colunas Hydra ' + (c.hydra ? 'encontradas' : 'NÃO encontradas (Hydra_x0020_desde / Qtd_x0020_Hydra_x0020_turno)') +
                      ' · Prioridade ' + (c.prioridade ? 'sim' : 'não') + ' · QtdTotalDia ' + (c.qtdTotalDia ? 'sim' : 'não'));
     }
@@ -2167,7 +2161,7 @@ $(document).ready(function () {
     function obterPlaneamentoLista(lt) {
         var d = $.Deferred(), c = lt.colunas;
         var colsPub = c.pub ? Object.keys(c.pub).map(function (k) { return c.pub[k]; }).filter(Boolean) : [];
-        var sel = ['ID', c.fecho, c.fechoMotivo, c.fechoData, c.recEm, c.recTurno, c.semPlano].concat(colsPub).filter(Boolean);
+        var sel = ['ID', c.fecho, c.fechoMotivo, c.fechoData, c.recEm, c.recTurno].concat(colsPub).filter(Boolean);
         if (sel.length === 1 && !c.fechoPor) { d.resolve({}); return d.promise(); }
         var url = site + "/_api/web/lists(guid'" + lt.guid + "')/items?$select=" + sel.join(',') +
                   (c.fechoPor ? ',' + c.fechoPor + '/Title,' + c.fechoPor + 'Id&$expand=' + c.fechoPor : '') + '&$top=5000';
@@ -2181,7 +2175,6 @@ $(document).ready(function () {
                     data: c.fechoData ? (x[c.fechoData] || '') : '',
                     recEm: c.recEm && x[c.recEm] ? moment(x[c.recEm]).format('YYYY-MM-DD') : '',
                     recTurno: c.recTurno && x[c.recTurno] ? normalizarTurno(x[c.recTurno]) : '',
-                    semPlano: c.semPlano ? (x[c.semPlano] === true || x[c.semPlano] === 1 || String(x[c.semPlano]).toLowerCase() === 'sim') : false,
                     pub: colsPub.reduce(function (o, k) { o[k] = x[k]; return o; }, {})
                 };
             });
@@ -2207,7 +2200,7 @@ $(document).ready(function () {
 
     function carregarTodasAsListas() {
         verificarPlaneamento();
-        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-16c (produção sem plano nas listas)');
+        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-16d (produção sem plano nas colunas da linha)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -2315,7 +2308,6 @@ $(document).ready(function () {
             });
 
             // Listas por turnos (OHF, OSP & OSR, ...): todas com as mesmas colunas
-            semPlanoItens = {};
             listasTurnos.forEach(function (L) {
             var guidLista = L.lt.guid, col = L.lt.colunas, unidadesOHF = L.unidades, extraOHF = {}, planOHF = L.plan || {};
             L.extra.forEach(function (x) { extraOHF[String(x.ID)] = x; });
@@ -2327,13 +2319,6 @@ $(document).ready(function () {
                 var areaBruta = lerArea(value);
                 var campoCC = String(value.CC || '').trim();
                 var extra = extraOHF[String(value.ID)] || {};
-                // Linha de produção sem plano (criada pelo cronograma): não é plano, só guarda o produzido
-                if (planOHF[String(value.ID)] && planOHF[String(value.ID)].semPlano) {
-                    var kSP = chaveHydra(campoCC, value.KA, dia, normalizarTurno(value.Turno));
-                    var qSP = parseFloat(campoLista(value, ['Qtd_x0020_Produzida', 'Quantidade_x0020_Produzida']));
-                    (semPlanoItens[kSP] = semPlanoItens[kSP] || []).push({ id: value.ID, guid: guidLista, qtd: isNaN(qSP) ? 0 : qSP });
-                    return;
-                }
 
                 allEvents.push({
                     tipoLista: 'OHF',
@@ -2384,7 +2369,7 @@ $(document).ready(function () {
             });
             });
 
-            // Turnos que já saíram do Hydra SQL: produção sem plano guardada nas listas
+            // Turnos sem plano que já saíram do Hydra SQL: lidos da coluna Turnos Sem Plano das linhas
             juntarSemPlano();
 
             // Extrato por CC + KA das listas por turnos (ideia F)
@@ -3333,7 +3318,7 @@ $(document).ready(function () {
         var x = evt.extrato, c = colunasPlan(evt).pub || {};
         if (!x || !c.publicado || x.dia < EXTRATO_INICIO) return null;
         // Semanas anteriores à passada ficam como foram publicadas (o Hydra SQL já não as tem)
-        if (semanaDe(x.dia) < semanaDe(inicioRegistoSemPlano())) return null;
+        if (semanaDe(x.dia) < semanaDe(moment(turnoReal(moment()).dia, 'YYYY-MM-DD').subtract(7, 'days').format('YYYY-MM-DD'))) return null;
         var porComecar = !x.terminou && !x.decorre;
         // Linhas por começar: só as da semana atual (têm herdado / adiantado; as das semanas seguintes ainda não)
         if (porComecar && semanaDe(x.dia) !== semanaDe(turnoReal(moment()).dia)) return null;
@@ -3350,6 +3335,10 @@ $(document).ready(function () {
         if (c.estadoFalta) d[c.estadoFalta] = x.terminou ? estadoFaltaPub(x) : (x.cobertoAdiantado ? 'Sem falta' : null);
         if (c.origem) d[c.origem] = x.origens.length ? x.origens.map(function (o) { return o.rotulo + ': ' + fmtQ(o.falta); }).join('\n') : null;
         if (c.confirmado) d[c.confirmado] = !!x.confirmado;
+        // Produção sem plano do mesmo CC + KA associada a esta linha (ver associarSemPlano)
+        var sp = x.semPlano || [];
+        if (c.qtdSemPlano) d[c.qtdSemPlano] = sp.length ? Math.round(sp.reduce(function (a, t) { return a + t.qtd; }, 0)) : null;
+        if (c.turnosSemPlano) d[c.turnosSemPlano] = sp.length ? sp.map(function (t) { return t.dia + ' ' + NOME_TURNO[t.turno] + ': ' + Math.round(t.qtd); }).join('\n') : null;
         if (textoValidacao(evt.status).toLowerCase() !== 'interrompido') {
             var st = x.terminou ? x.estado : (x.cobertoAdiantado ? 'Produzido' : (x.estado === 'Em curso' ? 'Em curso' : null));
             // Deixou de estar coberto pelo adiantado (ex.: plano mudou): volta a Planeado
@@ -3390,7 +3379,7 @@ $(document).ready(function () {
             dif[colunasPlan(evt).pub.publicado] = new Date().toISOString();
             fila.push({ evt: evt, dados: dif });
         });
-        if (!fila.length) { registarSemPlano(); return; }
+        if (!fila.length) return;
         pubAtiva = true;
         var feitas = 0, i = 0;
         (function seguinte() {
@@ -3398,7 +3387,6 @@ $(document).ready(function () {
                 pubAtiva = false;
                 console.info('Publicação do cronograma: ' + feitas + ' linha(s) atualizada(s) nas listas.');
                 if (pubPendente) { pubPendente = false; agendarPublicacao(); }
-                else registarSemPlano();
                 return;
             }
             var it = fila[i++];
@@ -3424,143 +3412,61 @@ $(document).ready(function () {
     }
 
 
-    // ================= Produção sem plano: gravada nas listas das ordens =================
-    // O Hydra SQL só guarda ~1 semana. A produção de um turno com linha planeada fica na Qtd Produzida
-    // dessa linha (publicação). A produção de um CC + KA num turno SEM linha planeada fica numa linha
-    // nova da mesma lista (OHF ou OSP & OSR), criada quando o turno fecha no Hydra (Closed):
-    // Qtd Planeada 0, Qtd Produzida = Hydra, Status Produzido, Sem Plano = Sim. Estas linhas não
-    // aparecem no calendário (o turno mostra «sem plano» como antes) e, quando o Hydra SQL já não tem
-    // o turno, o cronograma usa a Qtd Produzida delas. Assim, por lista e semana:
-    //   Σ Qtd Planeada = planeado · Σ Qtd Produzida = produção real (com e sem plano).
-    function inicioRegistoSemPlano() {
-        var d = moment(turnoReal(moment()).dia, 'YYYY-MM-DD').startOf('isoWeek').subtract(7, 'days').format('YYYY-MM-DD');
-        return d < EXTRATO_INICIO ? EXTRATO_INICIO : d;
+    // ================= Produção sem plano: guardada nas linhas do plano =================
+    // O Hydra SQL só guarda ~1 semana. A produção de um turno COM linha planeada fica na Qtd Produzida
+    // dessa linha. A de um turno SEM linha planeada (já fechado no Hydra) fica numa linha planeada do
+    // mesmo CC + KA na mesma semana: a última antes desse turno (ou, se não houver, a primeira depois),
+    // nas colunas Qtd Sem Plano (soma) e Turnos Sem Plano (um turno por linha: «AAAA-MM-DD Turno: qtd»).
+    // Assim, por semana: Σ Qtd Planeada = planeado · Σ (Qtd Produzida + Qtd Sem Plano) = produção real.
+    // Quando o Hydra SQL já não tem o turno, o cronograma lê-o de Turnos Sem Plano.
+    function associarSemPlano(g) {
+        var hs = hydraTurnosCCKA[g.chave] || {}, porTurno = {};
+        g.linhas.forEach(function (e) {
+            if (!e.extrato) return;
+            e.extrato.semPlano = [];
+            var t = chaveSlot(e.start, e.turno);
+            // várias linhas no mesmo turno: fica a última (a que recebe o que sobra do turno)
+            porTurno[t] = e;
+        });
+        var slots = Object.keys(porTurno).sort();
+        Object.keys(hs).forEach(function (t) {
+            var p = t.split('|'), dia = p[0], turno = p[1], k = chaveHydra(g.cc, g.ka, dia, turno);
+            var aqui = chaveSlot(dia, turno), q = indiceHydra[k];
+            if (dia < EXTRATO_INICIO || porTurno[aqui] || !hydraFechado[k] || !(q > 0)) return;
+            var semana = semanaDe(dia), antes = null, depois = null;
+            slots.forEach(function (s) {
+                if (semanaDe(s.split('|')[0]) !== semana) return;
+                if (s < aqui) antes = s; else if (!depois) depois = s;
+            });
+            var alvo = porTurno[antes || depois];
+            if (!alvo) { semPlanoSemLinha++; return; }   // CC + KA sem nenhuma linha planeada nessa semana
+            alvo.extrato.semPlano.push({ dia: dia, turno: turno, qtd: q });
+        });
+        g.linhas.forEach(function (e) {
+            if (e.extrato && e.extrato.semPlano) e.extrato.semPlano.sort(function (a, b) { return chaveSlot(a.dia, a.turno) < chaveSlot(b.dia, b.turno) ? -1 : 1; });
+        });
     }
 
-    // Turnos que já saíram do Hydra SQL: usa a Qtd Produzida das linhas Sem Plano
+    // Turnos sem plano que já saíram do Hydra SQL: lê-os da coluna Turnos Sem Plano das linhas
     function juntarSemPlano() {
         hydraDaLista = {};
         if (!hydraDisponivel) return;
-        Object.keys(semPlanoItens).forEach(function (k) {
-            if (indiceHydra[k] !== undefined) return;
-            var p = k.split('|');
-            indiceHydra[k] = semPlanoItens[k][0].qtd;
-            hydraFechado[k] = true;
-            hydraDaLista[k] = true;
-            if (indiceHydra[k] > 0) {
-                var kc = chaveCCKA(p[0], p[1]);
-                (hydraTurnosCCKA[kc] = hydraTurnosCCKA[kc] || {})[p[2] + '|' + p[3]] = true;
-            }
-        });
-    }
-
-    // Lista, Área e Unidade de um CC + KA (das linhas do plano: o mesmo CC + KA, senão o mesmo CC)
-    function modelosSemPlano() {
-        var porCCKA = {}, porCC = {};
         allEvents.forEach(function (e) {
-            if (e.tipoLista !== 'OHF' || !e.cc) return;
-            var m = { guid: e.listGuid, area: e.area || '', unidade: e.unidade || '', cc: e.cc, ka: e.title, dia: e.start };
-            var a = chaveCCKA(e.cc, e.title), b = String(e.cc).trim().toUpperCase();
-            if (!porCCKA[a] || porCCKA[a].dia < e.start) porCCKA[a] = m;
-            if (!porCC[b] || porCC[b].dia < e.start) porCC[b] = m;
+            if (e.tipoLista !== 'OHF' || !e.pub) return;
+            var col = (colunasPlan(e).pub || {}).turnosSemPlano, txt = col ? e.pub[col] : '';
+            if (!txt) return;
+            String(txt).split(/\r?\n/).forEach(function (l) {
+                var m = /^\s*(\d{4}-\d{2}-\d{2})\s+(\S+)\s*[:=]\s*([\d.,]+)/.exec(l);
+                if (!m) return;
+                var dia = m[1], turno = normalizarTurno(m[2]), q = parseFloat(m[3].replace(',', '.'));
+                if (!ORDEM_TURNO.hasOwnProperty(turno) || isNaN(q)) return;
+                var k = chaveHydra(e.cc, e.title, dia, turno);
+                if (indiceHydra[k] !== undefined && !hydraDaLista[k]) return;   // o Hydra SQL ainda tem o turno
+                indiceHydra[k] = q; hydraFechado[k] = true; hydraDaLista[k] = true;
+                var kc = chaveCCKA(e.cc, e.title);
+                (hydraTurnosCCKA[kc] = hydraTurnosCCKA[kc] || {})[dia + '|' + turno] = true;
+            });
         });
-        return function (cc, ka) { return porCCKA[chaveCCKA(cc, ka)] || porCC[String(cc).trim().toUpperCase()] || null; };
-    }
-
-    // O que fazer: criar (turno sem plano fechado no Hydra), atualizar (o Hydra mudou),
-    // reciclar (repetidas, ou o turno passou a ter linha planeada)
-    function tarefasSemPlano() {
-        var desde = inicioRegistoSemPlano(), modelo = modelosSemPlano(), planeados = {}, tarefas = [];
-        allEvents.forEach(function (e) { if (linhaNoExtrato(e)) planeados[chaveHydra(e.cc, e.title, e.start, e.turno)] = true; });
-        var alvo = {};
-        Object.keys(indiceHydra).forEach(function (k) {
-            var p = k.split('|');
-            if (!ORDEM_TURNO.hasOwnProperty(p[3]) || p[2] < desde || !hydraFechado[k] || hydraDaLista[k] || planeados[k] || !(indiceHydra[k] > 0)) return;
-            var n = hydraNomes[k] || { cc: p[0], ka: p[1] }, m = modelo(n.cc, n.ka);
-            if (!m || !colunasPlan({ listGuid: m.guid }).semPlano) return;   // CC fora das listas por turnos
-            alvo[k] = { m: m, cc: n.cc, ka: n.ka, dia: p[2], turno: p[3], qtd: Math.round(indiceHydra[k]) };
-        });
-        Object.keys(alvo).forEach(function (k) {
-            var a = alvo[k], ex = semPlanoItens[k];
-            if (!ex || !ex.length) tarefas.push({ tipo: 'criar', k: k, a: a });
-            else if (Math.round(ex[0].qtd) !== a.qtd) tarefas.push({ tipo: 'atualizar', k: k, it: ex[0], qtd: a.qtd });
-        });
-        Object.keys(semPlanoItens).forEach(function (k) {
-            var ex = semPlanoItens[k], p = k.split('|');
-            // Repetidas (duas páginas ao mesmo tempo): fica a mais antiga
-            ex.slice(1).forEach(function (it) { tarefas.push({ tipo: 'reciclar', k: k, it: it, motivo: 'repetida' }); });
-            // Turno que passou a ter linha planeada (ou sem produção): a produção conta nessa linha
-            if (!alvo[k] && !hydraDaLista[k] && p[2] >= desde && hydraFechado[k] && indiceHydra[k] !== undefined)
-                tarefas.push({ tipo: 'reciclar', k: k, it: ex[0], motivo: planeados[k] ? 'turno com plano' : 'sem produção' });
-        });
-        return tarefas;
-    }
-
-    function dadosNovaSemPlano(a, campos) {
-        var c = colunasPlan({ listGuid: a.m.guid }), pub = c.pub || {}, d = {};
-        d.Title = 'Sem plano';
-        d.KA = a.ka; d.CC = a.cc;
-        d.Data = moment(a.dia, 'YYYY-MM-DD').toISOString();
-        d.Turno = obterTurno(a.turno).nome;
-        d.Status = 'Produzido';
-        if (a.m.area) d.OData__x00c1_rea = a.m.area;
-        if (a.m.unidade) d.Unidade = a.m.unidade;
-        d[c.qtdPlanCol || 'Qtd_x0020_Planeada'] = 0;
-        d[c.qtdProdCol || 'Qtd_x0020_Produzida'] = a.qtd;
-        d[c.semPlano] = true;
-        if (pub.confirmado) d[pub.confirmado] = true;
-        if (pub.publicado) d[pub.publicado] = new Date().toISOString();
-        var out = {};
-        Object.keys(d).forEach(function (k) { if (!campos || campos[k.replace(/^OData_/, '')]) out[k] = d[k]; });
-        return out;
-    }
-
-    function registarSemPlano() {
-        if (semPlanoAtivo || semPlanoBloqueado || !hydraDisponivel) return;
-        var tarefas = tarefasSemPlano();
-        if (!tarefas.length) return;
-        semPlanoAtivo = true;
-        var feitas = 0, i = 0;
-        (function seguinte() {
-            if (i >= tarefas.length || semPlanoBloqueado) {
-                semPlanoAtivo = false;
-                console.info('Produção sem plano: ' + feitas + ' linha(s) gravada(s) nas listas.');
-                return;
-            }
-            var t = tarefas[i++], guid = t.tipo === 'criar' ? t.a.m.guid : t.it.guid;
-            $.when(obterDigest(), obterTipoItemOHF(guid), obterCamposLista(guid)).then(function (digest, tipo, campos) {
-                var h = { 'Accept': 'application/json;odata=verbose', 'X-RequestDigest': digest };
-                var base = site + "/_api/web/lists(guid'" + guid + "')/items";
-                if (t.tipo === 'criar') {
-                    return $.ajax({ type: 'POST', url: base, contentType: 'application/json;odata=verbose', headers: h,
-                                    data: JSON.stringify($.extend({ __metadata: { type: tipo } }, dadosNovaSemPlano(t.a, campos))) })
-                        .done(function (r) { semPlanoItens[t.k] = [{ id: r && r.d ? r.d.ID : null, guid: guid, qtd: t.a.qtd }]; });
-                }
-                if (t.tipo === 'atualizar') {
-                    var c = colunasPlan({ listGuid: guid }), d = {};
-                    d[c.qtdProdCol || 'Qtd_x0020_Produzida'] = t.qtd;
-                    if (c.pub && c.pub.publicado) d[c.pub.publicado] = new Date().toISOString();
-                    return $.ajax({ type: 'POST', url: base + '(' + t.it.id + ')', contentType: 'application/json;odata=verbose',
-                                    headers: $.extend({ 'IF-MATCH': '*', 'X-HTTP-Method': 'MERGE' }, h),
-                                    data: JSON.stringify($.extend({ __metadata: { type: tipo } }, d)) })
-                        .done(function () { t.it.qtd = t.qtd; });
-                }
-                // Reciclar (fica na Reciclagem do site; pode ser reposta)
-                return $.ajax({ type: 'POST', url: base + '(' + t.it.id + ')/recycle()', headers: h })
-                    .done(function () {
-                        console.info('Produção sem plano: linha ' + t.it.id + ' enviada para a Reciclagem (' + t.motivo + ').');
-                        semPlanoItens[t.k] = (semPlanoItens[t.k] || []).filter(function (x) { return x !== t.it; });
-                        if (!semPlanoItens[t.k].length) delete semPlanoItens[t.k];
-                    });
-            }).done(function () { feitas++; setTimeout(seguinte, 150); })
-              .fail(function (x) {
-                  if (x && x.status === 403) {
-                      semPlanoBloqueado = true;
-                      console.warn('Produção sem plano parada: sem permissão na lista «' + nomeListaTurnos(guid) + '» (403).');
-                  } else console.warn('Produção sem plano: não foi possível ' + t.tipo + ' ' + t.k + ' (' + (x && x.status) + ').', x && x.responseText);
-                  setTimeout(seguinte, 150);
-              });
-        })();
     }
 
 
@@ -3891,7 +3797,8 @@ $(document).ready(function () {
         var prog = x.terminou ? real : (x.decorre ? x.produzido : 0);
         var faltaAgora = x.terminou ? falta : Math.max(0, x.aFazer - prog);
         var cor = x.terminou ? (falta > 0 ? '#c11574' : '#12b76a') : '#f79009';
-        var num = (x.terminou && falta <= 0 ? '✔ ' : '') + fmtQ(prog), lbl = 'produzido';
+        if (x.cobertoAdiantado) { prog = x.alocadoBase || x.planeado; faltaAgora = 0; cor = '#12b76a'; }
+        var num = ((x.terminou && falta <= 0) || x.cobertoAdiantado ? '✔ ' : '') + fmtQ(prog), lbl = x.cobertoAdiantado ? 'adiantado' : 'produzido';
 
         var linhas = [['Planeado', fmtQ(x.planeado)]];
         if (x.herdado > 0) linhas.push(['Herdado · ' + escHtml(x.origens.map(function (o) { return o.rotulo; }).join(', ')), '+' + fmtQ(x.herdado), '#c11574']);
@@ -3899,11 +3806,13 @@ $(document).ready(function () {
         linhas.push(['Por fazer · início do turno', fmtQ(x.aFazer)]);
         linhas.push(['Produzido' + (x.decorre || (x.terminou && !x.confirmado) ? ' · Hydra ' + escHtml(horaHydra()) : ''), comecou ? fmtQ(real) : '—', '#067647']);
         linhas.push([x.terminou ? 'Falta' : 'Falta para o turno', faltaAgora > 0 ? fmtQ(faltaAgora) : '✔', faltaAgora > 0 ? '#c11574' : '#067647']);
+        if (x.semPlano && x.semPlano.length) linhas.push(['Produção sem plano registada aqui · ' + escHtml(x.semPlano.map(function (t) { return rotuloTurno(t.dia, t.turno); }).join(', ')),
+            fmtQ(x.semPlano.reduce(function (a, t) { return a + t.qtd; }, 0)), '#475467']);
         h += '<div class="c7-ring">' + c7AnelHtml(prog, x.aFazer, num, lbl, cor) + c7LinhasHtml(linhas) + '</div>';
 
         h += c7SemanaKAHtml(evt);
         h += semanaKAHtml(evt, { aberto: true, titulo: 'Saldo do KA turno a turno' });
-        h += '<div class="fx-rodape">Status e quantidades calculados com o Hydra (fase de teste: ainda não gravados na lista). Status na lista: ' + escHtml(textoValidacao(evt.status) || '—') + '.</div>';
+        h += '<div class="fx-rodape">Status e quantidades calculados com o Hydra (gravados na lista). Status na lista: ' + escHtml(textoValidacao(evt.status) || '—') + '.</div>';
         h += c7ValidacoesHtml(evt);
         if (x.terminou && (x.porRecuperar > 0 || x.fechoManual)) h += planeamentoFichaHtml([evt]);
         return h;
