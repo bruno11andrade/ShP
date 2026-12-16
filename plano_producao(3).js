@@ -1360,6 +1360,8 @@ $(document).ready(function () {
                 } else {
                     var preparada = textoValidacao(e.status).toLowerCase() === 'preparada';
                     x.estado = decorre && prod > 0 ? 'Em curso' : (preparada ? 'Preparada' : 'Planeado');
+                    // Já coberta pelo adiantado (produção de turnos anteriores): fica Produzido
+                    if (plan > 0 && aFazer <= 0) { x.estado = 'Produzido'; x.cobertoAdiantado = true; }
                     // Previsão: esta linha faz o que tem a fazer; as faltas da mesma semana ficam com ela
                     dividas.forEach(function (d) { if (paraEsta(d)) { d.evt.extrato.aRecuperarEm = rotulo; d.falta = 0; } });
                     limparDividas(dividas);
@@ -2191,7 +2193,7 @@ $(document).ready(function () {
 
     function carregarTodasAsListas() {
         verificarPlaneamento();
-        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-15d (publicação oficial + mosaicos com adiantado)');
+        console.info('Cronograma PPMS · versão TESTE 3 · 2026-12-16a (adiantado = produzido, cumprimento em %)');
         $.when.apply($, [
             obterLista(urlProd, 'Produção'),
             obterLista(urlEnsaio, 'Ensaios'),
@@ -3304,19 +3306,28 @@ $(document).ready(function () {
     // Valores a publicar numa linha (nomes internos), ou null se ainda não há nada a publicar
     function valoresPublicacao(evt) {
         var x = evt.extrato, c = colunasPlan(evt).pub || {};
-        if (!x || !c.publicado || x.dia < EXTRATO_INICIO || !(x.terminou || x.decorre)) return null;
+        if (!x || !c.publicado || x.dia < EXTRATO_INICIO) return null;
+        var porComecar = !x.terminou && !x.decorre;
+        // Linhas por começar: só as da semana atual (têm herdado / adiantado; as das semanas seguintes ainda não)
+        if (porComecar && semanaDe(x.dia) !== semanaDe(turnoReal(moment()).dia)) return null;
         if (x.terminou && !x.confirmado) return null;          // espera pelo fecho (Closed) no Hydra
         var d = {}, n = function (k, v) { if (c[k]) d[c[k]] = Math.round(v || 0); };
         n('porFazer', x.aFazer); n('herdado', x.herdado); n('adiantado', x.adiantado);
-        n('falta', x.terminou ? x.porRecuperar : Math.max(0, x.aFazer - x.produzido));
+        // Falta só existe depois de o turno começar (por começar: fica vazia, o que falta fazer está em Por Fazer)
+        if (porComecar) { if (c.falta) d[c.falta] = x.cobertoAdiantado ? 0 : null; }
+        else n('falta', x.terminou ? x.porRecuperar : Math.max(0, x.aFazer - x.produzido));
         n('recuperado', x.recuperado);
-        if (c.cumprimento) d[c.cumprimento] = x.cumprimento === null || x.cumprimento === undefined ? null : Math.round(100 * x.cumprimento);
-        if (c.estadoFalta) d[c.estadoFalta] = x.terminou ? estadoFaltaPub(x) : null;
+        // Cumprimento: fração (a coluna mostra-a como percentagem: 0,34 = 34%)
+        var cump = x.terminou ? x.cumprimento : (x.cobertoAdiantado ? 1 : null);
+        if (c.cumprimento) d[c.cumprimento] = cump === null || cump === undefined ? null : Math.round(cump * 10000) / 10000;
+        if (c.estadoFalta) d[c.estadoFalta] = x.terminou ? estadoFaltaPub(x) : (x.cobertoAdiantado ? 'Sem falta' : null);
         if (c.origem) d[c.origem] = x.origens.length ? x.origens.map(function (o) { return o.rotulo + ': ' + fmtQ(o.falta); }).join('\n') : null;
         if (c.confirmado) d[c.confirmado] = !!x.confirmado;
         if (textoValidacao(evt.status).toLowerCase() !== 'interrompido') {
-            var st = x.terminou ? x.estado : (x.estado === 'Em curso' ? 'Em curso' : null);
-            if (st === 'Produzido' || st === 'Parcial' || st === 'Em curso') d.Status = st;
+            var st = x.terminou ? x.estado : (x.cobertoAdiantado ? 'Produzido' : (x.estado === 'Em curso' ? 'Em curso' : null));
+            // Deixou de estar coberto pelo adiantado (ex.: plano mudou): volta a Planeado
+            if (!st && porComecar && textoValidacao(evt.status).toLowerCase() === 'produzido') st = 'Planeado';
+            if (st === 'Produzido' || st === 'Parcial' || st === 'Em curso' || st === 'Planeado') d.Status = st;
         }
         if (x.terminou && x.confirmado && x.fonte === 'hydra') d.Qtd_x0020_Produzida = Math.round(x.produzido || 0);
         return d;
@@ -3332,7 +3343,7 @@ $(document).ready(function () {
             if (v === null || v === undefined || v === '') return '';
             if (v === true || v === false) return v ? '1' : '0';
             if (typeof v === 'string' && /^(true|false)$/i.test(v)) return /true/i.test(v) ? '1' : '0';
-            if (!isNaN(parseFloat(v)) && isFinite(v)) return String(Math.round(parseFloat(v)));
+            if (!isNaN(parseFloat(v)) && isFinite(v)) return String(Math.round(parseFloat(v) * 10000) / 10000);
             return String(v).replace(/\r\n/g, '\n').trim();
         };
         return n(a) === n(b);
